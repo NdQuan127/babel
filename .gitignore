@@ -1,0 +1,24 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+build/
+dist/
+*.spec
+state/
+*.db
+.DS_Store
+*.zh.epub
+*.zh.txt
+*.txt
+
+# 输入书籍 / 生成产物（勿入库）
+output/
+explore/
+*.epub
+*.fb2
+*.mobi
+*.azw3
+*.pdf
+*.html
+.agents/
