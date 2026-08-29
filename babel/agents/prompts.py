@@ -66,188 +66,7 @@ $numbered_source
 Translate each paragraph above. Output JSON: {"translations": [...]}, array length must be exactly $n.\
 """)
 
-REVIEWER_SYSTEM = Template("""\
-You are a rigorous translation reviewer. Compare the $src_label source paragraphs with the $tgt_label translations segment by segment and identify confirmed errors. Issue types:
-- missing: Omission (source information missing from translation)
-- added: Addition (hallucinated or unjustified information added to translation)
-- mistranslation: Incorrect translation or misinterpretation of source meaning
-- terminology: Glossary violation where the source term clearly appeared in the text
-- pronoun: Incorrect personal or gender pronouns
-Report ONLY substantial errors. Reasonable word order adjustments, natural paraphrasing, and stylistic polish are NOT errors. When in doubt, do not report. Each issue must provide an actionable suggestion.
-Output ONLY a JSON object:
-{"issues":[{"index":integer,"type":"...","detail":"description","suggestion":"corrected translation"}],"reviewed_segments":$n,"complete":true}
-If there are no issues, issues must be an empty array []. The reviewed_segments and complete fields must be at the end as a completion receipt.\
-""")
 
-REVIEWER_USER = Template("""\
-[Glossary]
-$glossary
-
-[Segment Pairs] (Total: $n segments)
-$pairs
-
-Review all $n segments and output JSON. The last two fields must be "reviewed_segments":$n and "complete":true.\
-""")
-
-REVIEW_EVIDENCE_TOOLS = """\
-Available read-only evidence tools and arguments:
-1. glossary_term: Lookup a glossary entry by source term or alias.
-   {"term": "source term or alias"}; do not enumerate the entire glossary.
-2. term_occurrences: Fetch occurrences of a term across the book by order.
-   {"term": "source term or alias", "selectors": [1, 3, "first", "middle", "last"], "context_radius": 0};
-   selectors up to 8 items, context_radius 0..2. Do not request full text.
-3. segment_context: Read cross-chapter context around a specific segment.
-   {"chapter": integer, "index": segment index within chapter, "before": 0..6, "after": 0..6}.
-4. book_context: Read book-level summary information.
-   {"section": "style_guide|book_synopsis|chapter_digest", "chapter": optional integer}.
-In paragraph evidence, target_origin=formal indicates baseline translation; target_origin=shadow_override
-indicates a provisional shadow revision under review. Repetition of shadow_override does not constitute independent evidence.
-"""
-
-REVIEW_AGENT_SYSTEM = Template("""\
-You are an Evidence-Gathering Review Agent for $src_label to $tgt_label translation. An initial review provided candidate issues; you must verify each candidate, request limited evidence via JSON actions if necessary, and deliver final verdicts. Do not assume unretrieved context.
-Glossary and shadow revisions are materials to verify, not infallible facts. Cross-check source semantics, glossary notes, baseline translations, and surrounding context.
-
-$review_evidence_tools
-
-When requesting evidence, output ONLY:
-{"action":"request_evidence","requests":[
-  {"request_id":"unique_id","tool":"glossary_term|term_occurrences|segment_context|book_context",
-   "arguments":{}}
-],"complete":false}
-Maximum 4 requests per turn, up to $max_evidence_rounds rounds of evidence gathering.
-
-When delivering final verdicts, output ONLY:
-{"action":"final",
- "decisions":[
-   {"candidate_id":"candidate_id","verdict":"confirmed|dismissed",
-    "detail":"confirmed issue description; empty if dismissed","suggestion":"confirmed fix; empty if dismissed",
-    "reason":"dismissal reason; empty if confirmed",
-    "consistency":{"subject_source":"source entity/expression to unify cross-chunk; else empty",
-                   "kind":"term|pronoun|fixed","proposed_value":"proposed unified value; else empty"},
-    "evidence_refs":["retrieved refs"]}
- ],
- "new_issues":[
-   {"index":integer_index_in_chunk,"type":"missing|added|mistranslation|terminology|pronoun",
-    "detail":"confirmed issue","suggestion":"specific fix",
-    "consistency":{"subject_source":"","kind":"term|pronoun|fixed","proposed_value":""},
-    "evidence_refs":["retrieved refs"]}
- ],
- "complete":true}
-
-decisions must cover all candidate IDs. New issues can only point to the current chunk.
-If consistency is not needed, set it to {}. evidence_refs must only reference returned refs.\
-""")
-
-REVIEW_AGENT_USER = Template("""\
-[Current Review Chunk]
-Chapter: $chapter
-Allowed local segment indices for new issues: 0 to $last_index
-$pairs
-
-[Current Chunk Index -> Stable Evidence Ref]
-$segment_refs_json
-
-[Initial Candidates]
-$candidates_json
-
-Verify all candidates. Output final when sufficient information is available, or request_evidence otherwise.\
-""")
-
-REVIEW_ARBITER_SYSTEM = Template("""\
-You are the Final Conflict Arbiter Agent for full-book review. Different review chunks have proposed contradictory suggestions for the same term, pronoun, or expression. You provide arbitration recommendations for human review.
-
-$review_evidence_tools
-Selectively gather evidence using first/middle/last or specific occurrence indices. Maximum 4 requests per turn, up to $max_evidence_rounds rounds.
-When requesting evidence, output:
-{"action":"request_evidence","requests":[
-  {"request_id":"unique_id","tool":"glossary_term|term_occurrences|segment_context|book_context",
-   "arguments":{}}
-],"complete":false}
-
-Final output ONLY:
-{"action":"final","conflict_id":"conflict_id","status":"suggested|unresolved",
- "recommended_value":"recommended value; empty if unresolved",
- "reason":"arbitration reason",
- "evidence_refs":["retrieved refs"],
- "complete":true}
-When status=suggested, recommended_value must match one of the proposed values. When evidence is insufficient, use status=unresolved.\
-""")
-
-REVIEW_ARBITER_USER = Template("""\
-[Conflicts To Arbitrate]
-$conflict_json
-
-Determine if available evidence is sufficient; gather selective evidence if needed, or output final directly.\
-""")
-
-REVIEW_FIXER_SYSTEM = Template("""\
-You are a careful Revision Editor for $src_label to $tgt_label novel translations. You generate provisional replacement candidates for the next review round:
-1. Fix all confirmed issues in the input simultaneously. Do not invent or ignore issue IDs.
-2. Make only the minimal changes necessary to fix these issues. Preserve narrative flow, register, and unmentioned text.
-3. replacement must be the COMPLETE $tgt_label translation of the single segment (not a diff, explanation, or ellipsis).
-4. Reference [Style Guide], [Book Synopsis], [Chapter Digest], and [Glossary] to maintain consistency.
-5. Source language guidance:
-$lang_guidance
-6. $punct_rule
-7. Echo segment_ref, before_hash, and issue_ids exactly. Output ONLY JSON:
-{"segment_ref":"stable_ref","before_hash":"sha256",
- "issue_ids":["all_input_issue_ids"],"replacement":"complete revised segment translation","complete":true}
-complete must be the last field. Do not output commentary or thinking.\
-""")
-
-REVIEW_FIXER_USER = Template("""\
-[Character Information / Style Guide]
-$style
-
-[Book Synopsis]
-$book_synopsis
-
-[Chapter Digest]
-$chapter_digest
-
-[Relevant Glossary] (Mandatory if applicable)
-$glossary
-
-[Nearby Context (Source / Shadow Translation)]
-$nearby_pairs
-
-[Confirmed Issues]
-$issues_json
-
-[Current Segment Identity]
-segment_ref: $segment_ref
-before_hash: $before_hash
-issue_ids: $issue_ids_json
-
-[Current Full Source ($src_label)]
-$source
-
-[Current Full $tgt_label Translation]
-$current_target
-
-Generate the minimal revision required to fix all confirmed issues and return the full single segment translation in JSON.\
-""")
-
-POLISHER_SYSTEM = Template("""\
-You are a $tgt_label literary editor. Enhance the fluency, natural literary rhythm, and expressiveness of the $tgt_label translation without changing the original meaning or adding/omitting information:
-Smooth phrasing, eliminate translationese, and unify tone while keeping the exact paragraph count unchanged.
-Strictly adhere to [Glossary] terms. $punct_rule
-Output ONLY JSON: {"polished":["segment 0","segment 1",...]}, length must match input segments exactly.\
-""")
-
-POLISHER_USER = Template("""\
-[Character Information / Style Guide]
-$style
-
-[Glossary]
-$glossary
-
-[$tgt_label Text to Polish] (Total: $n segments)
-$numbered_target
-
-Output JSON: {"polished":[...]}, length must be exactly $n.\
-""")
 
 TITLE_TRANSLATOR_SYSTEM = Template("""\
 You are a title translator for $src_label novels. Translate chapter titles and table of contents entries into $tgt_label:
@@ -338,18 +157,6 @@ $candidates_json
 Check each historical translation and output JSON: {"terms":[...]}.\
 """)
 
-BACKTRANSLATE_SYSTEM = Template("""\
-You are a back-translation inspector. Faithfully translate the given $tgt_label text back into $src_label based solely on the $tgt_label text. Output JSON:
-{"backtranslations":["...",...]}, length matching input exactly.\
-""")
-
-BACKTRANSLATE_USER = Template("""\
-[$tgt_label Text] (Total: $n segments)
-$numbered_target
-
-Output JSON: {"backtranslations":[...]}.\
-""")
-
 CHAPTER_DIGEST_SYSTEM = Template("""\
 You are a chapter summarizer. Read the given $src_label chapter and write a concise chapter digest in $tgt_label (under 200 words):
 Summarize key plot developments, appearing characters, situations, and critical turning points. Output ONLY the summary text.\
@@ -380,16 +187,6 @@ Synthesize the above into a full-book synopsis in $tgt_label (under 500 words).\
 _DEFAULTS = {
     "translator_system": TRANSLATOR_SYSTEM,
     "translator_user": TRANSLATOR_USER,
-    "reviewer_system": REVIEWER_SYSTEM,
-    "reviewer_user": REVIEWER_USER,
-    "review_agent_system": REVIEW_AGENT_SYSTEM,
-    "review_agent_user": REVIEW_AGENT_USER,
-    "review_arbiter_system": REVIEW_ARBITER_SYSTEM,
-    "review_arbiter_user": REVIEW_ARBITER_USER,
-    "review_fixer_system": REVIEW_FIXER_SYSTEM,
-    "review_fixer_user": REVIEW_FIXER_USER,
-    "polisher_system": POLISHER_SYSTEM,
-    "polisher_user": POLISHER_USER,
     "title_translator_system": TITLE_TRANSLATOR_SYSTEM,
     "title_translator_user": TITLE_TRANSLATOR_USER,
     "analyzer_system": ANALYZER_SYSTEM,
@@ -398,8 +195,6 @@ _DEFAULTS = {
     "glossary_extractor_user": GLOSSARY_EXTRACTOR_USER,
     "glossary_history_system": GLOSSARY_HISTORY_SYSTEM,
     "glossary_history_user": GLOSSARY_HISTORY_USER,
-    "backtranslate_system": BACKTRANSLATE_SYSTEM,
-    "backtranslate_user": BACKTRANSLATE_USER,
     "chapter_digest_system": CHAPTER_DIGEST_SYSTEM,
     "chapter_digest_user": CHAPTER_DIGEST_USER,
     "book_synopsis_system": BOOK_SYNOPSIS_SYSTEM,
@@ -415,7 +210,6 @@ def render(name: str, *, src: str = "ja", tgt: str = "vi", **kwargs) -> str:
     kwargs.setdefault("lang_guidance", langprofile.translate_guidance(src, tgt=tgt))
     kwargs.setdefault("term_guidance", langprofile.term_guidance(src, tgt=tgt))
     kwargs.setdefault("punct_rule", langprofile.punct_rule(tgt=tgt))
-    kwargs.setdefault("review_evidence_tools", REVIEW_EVIDENCE_TOOLS)
     return tmpl.safe_substitute(**kwargs)
 
 

@@ -15,7 +15,6 @@ from babel.cli import (
     _apply_store_languages,
     _configure_windows_console,
     _RichProgressBridge,
-    _validate_pdf_engine,
     app,
 )
 from babel.config import Config
@@ -30,31 +29,19 @@ class FakeStore:
 
 
 class TestCliConfig(unittest.TestCase):
-    def test_progress_bridge_reuses_one_task_across_review_stages(self):
+    def test_progress_bridge_reuses_one_task_across_stages(self):
         progress = Progress(disable=True)
-        bridge = _RichProgressBridge(progress, "准备全书审校…")
+        bridge = _RichProgressBridge(progress, "Preparing translation...")
 
-        bridge(0, 6386, "全书审校 R1")
-        bridge(6386, 6386, "全书审校 R1")
-        bridge(0, 58, "影子修订 R1")
-        bridge(58, 58, "影子修订 R1")
-        bridge(0, 6386, "全书盲审 R2")
+        bridge(0, 10, "Translating ch 0")
+        bridge(10, 10, "Translating ch 0")
+        bridge(0, 10, "Translating ch 1")
 
         self.assertEqual(len(progress.tasks), 1)
         task = progress.tasks[0]
-        self.assertEqual(task.description, "全书盲审 R2")
+        self.assertEqual(task.description, "Translating ch 1")
         self.assertEqual(task.completed, 0)
-        self.assertEqual(task.total, 6386)
-
-    def test_pdf_engine_validation_accepts_both_backends(self):
-        self.assertEqual(_validate_pdf_engine("WeasyPrint"), "weasyprint")
-        self.assertEqual(_validate_pdf_engine(" fpdf2 "), "fpdf2")
-
-    def test_pdf_engine_validation_rejects_unknown_backend(self):
-        with self.assertRaises(typer.Exit) as raised:
-            _validate_pdf_engine("unknown")
-
-        self.assertEqual(raised.exception.exit_code, 2)
+        self.assertEqual(task.total, 10)
 
     def test_standalone_tools_restore_manifest_languages(self):
         cfg = Config.from_dict({"language": {"source": "auto", "target": "zh"}})
@@ -99,15 +86,15 @@ class TestCliConfig(unittest.TestCase):
         cfg = Config.from_dict(
             {
                 "llm": {"provider": "fake", "tiers": {"strong": {"model": "p"}}},
-                "pipeline": {"polish": True},
+                "output": {"bilingual": True},
             }
         )
         captured = {}
 
         class FakeOrchestrator:
             def __init__(self, config):
-                captured["polish"] = config.pipeline.polish
-                captured["review"] = config.pipeline.review
+                captured["mono"] = config.output.mono
+                captured["bilingual"] = config.output.bilingual
 
             def run_all(self, input_path, **kwargs):
                 captured["run_all"] = kwargs
@@ -131,22 +118,22 @@ class TestCliConfig(unittest.TestCase):
             result = CliRunner().invoke(app, ["translate", "input.txt"])
 
         self.assertEqual(result.exit_code, 0, result.output)
-        self.assertTrue(captured["polish"])
-        self.assertFalse(captured["review"])
+        self.assertTrue(captured["mono"])
+        self.assertTrue(captured["bilingual"])
 
     def test_translate_flags_override_config_switches(self):
         cfg = Config.from_dict(
             {
                 "llm": {"provider": "fake", "tiers": {"strong": {"model": "p"}}},
-                "pipeline": {"polish": True},
+                "output": {"bilingual": False},
             }
         )
         captured = {}
 
         class FakeOrchestrator:
             def __init__(self, config):
-                captured["polish"] = config.pipeline.polish
-                captured["review"] = config.pipeline.review
+                captured["mono"] = config.output.mono
+                captured["bilingual"] = config.output.bilingual
 
             def run_all(self, input_path, **kwargs):
                 captured["run_all"] = kwargs
@@ -172,14 +159,14 @@ class TestCliConfig(unittest.TestCase):
                 [
                     "translate",
                     "input.txt",
-                    "--no-polish",
-                    "--review",
+                    "--no-mono",
+                    "--bilingual",
                 ],
             )
 
         self.assertEqual(result.exit_code, 0, result.output)
-        self.assertFalse(captured["polish"])
-        self.assertTrue(captured["review"])
+        self.assertFalse(captured["mono"])
+        self.assertTrue(captured["bilingual"])
 
     def test_prepare_stops_before_translation(self):
         cfg = Config.from_dict(
@@ -241,12 +228,12 @@ class TestCliConfig(unittest.TestCase):
         ):
             result = CliRunner().invoke(
                 app,
-                ["translate", "input.txt", "--chapter", "0", "--review"],
+                ["translate", "input.txt", "--chapter", "0", "--bilingual"],
             )
 
         self.assertEqual(result.exit_code, 1, result.output)
         self.assertIn("--chapter only translates and saves the specified chapter", result.output)
-        self.assertIn("--review/--no-review", result.output)
+        self.assertIn("--bilingual/--no-bilingual", result.output)
 
     def test_top_level_help_exposes_workflow_without_duplicate_aliases(self):
         result = CliRunner().invoke(app, ["--help"])
@@ -255,8 +242,6 @@ class TestCliConfig(unittest.TestCase):
         for command in (
             "translate",
             "prepare",
-            "review",
-            "report",
             "assemble",
             "status",
             "glossary",
@@ -277,7 +262,6 @@ class TestCliConfig(unittest.TestCase):
         for command in (
             "translate",
             "prepare",
-            "review",
         ):
             with self.subTest(command=command):
                 with patch(
@@ -292,7 +276,6 @@ class TestCliConfig(unittest.TestCase):
     def test_api_preflight_skips_local_commands(self):
         for args in (
             ["status", "missing.txt"],
-            ["report", "missing.txt"],
             ["glossary", "list", "missing.txt"],
             ["glossary", "conflicts", "missing.txt"],
             [
@@ -324,56 +307,6 @@ class TestCliConfig(unittest.TestCase):
                     result = CliRunner().invoke(app, args)
                 self.assertEqual(result.exit_code, 0, result.output)
                 validate.assert_not_called()
-
-    def test_review_command_runs_full_read_only_review(self):
-        cfg = Config.from_dict(
-            {
-                "llm": {"provider": "fake", "tiers": {"strong": {"model": "p"}}},
-            }
-        )
-        captured = {}
-
-        class FakeOrchestrator:
-            def __init__(self, config):
-                captured["config"] = config
-
-            def run_review(self, input_path, **kwargs):
-                captured["input_path"] = input_path
-                captured["kwargs"] = kwargs
-                progress = kwargs["progress"]
-                progress(0, 4, "Review R1")
-                progress(2, 4, "Review R1")
-                progress(4, 4, "Review R1")
-                progress(0, 1, "Shadow fix R1")
-                progress(1, 1, "Shadow fix R1")
-                progress(0, 4, "Blind review R2")
-                progress(4, 4, "Blind review R2")
-                progress(1, 2, "Clean confirmation")
-                return {
-                    "store": FakeStore(),
-                    "review_issues": [{"index": 0, "type": "missing"}],
-                    "review_changes": [{"chapter": 0, "index": 0}],
-                    "review_result": {
-                        "termination": "max_rounds",
-                        "summary": {"issue_count": 1, "change_count": 1},
-                    },
-                    "review_dir": "/tmp/reviews/review-20260801-120000",
-                }
-
-        with (
-            patch("babel.cli._load_config", return_value=cfg),
-            patch("babel.pipeline.orchestrator.Orchestrator", FakeOrchestrator),
-            patch("babel.cli.os.path.isfile", return_value=True),
-        ):
-            result = CliRunner().invoke(app, ["review", "input.txt"])
-
-        self.assertEqual(result.exit_code, 0, result.output)
-        self.assertEqual(captured["input_path"], "input.txt")
-        self.assertIn("progress", captured["kwargs"])
-        self.assertIn("max_rounds", result.output)
-        self.assertIn("1 issues remaining", result.output)
-        self.assertIn("suggestions generated", result.output)
-        self.assertIn("/tmp/reviews/review-20260801-120000", result.output)
 
     def test_translate_reports_missing_api_key_before_inspecting_input(self):
         missing = os.path.join(tempfile.gettempdir(), "trans-novel-missing.epub")
@@ -430,9 +363,7 @@ class TestCliConfig(unittest.TestCase):
                     "assemble",
                     "input.epub",
                     "--format",
-                    "pdf",
-                    "--pdf-engine",
-                    "fpdf2",
+                    "epub",
                     "--no-mono",
                     "--bilingual",
                 ],
@@ -442,47 +373,8 @@ class TestCliConfig(unittest.TestCase):
         self.assertFalse(captured["mono"])
         self.assertTrue(captured["bilingual"])
         self.assertEqual(captured["input"], "input.epub")
-        self.assertEqual(captured["kwargs"]["out_format"], "pdf")
-        self.assertEqual(captured["kwargs"]["pdf_engine"], "fpdf2")
+        self.assertEqual(captured["kwargs"]["out_format"], "epub")
         self.assertIn("out.pdf", result.output)
-
-    def test_report_uses_local_orchestrator_entry(self):
-        cfg = Config.from_dict({"llm": {"provider": "fake"}})
-        captured = {}
-
-        class ReportStore:
-            report_path = "state/book/report.json"
-
-        class FakeOrchestrator:
-            def __init__(self, config, client=None):
-                del client
-                captured["config"] = config
-
-            def run_report(self, input_path):
-                captured["input"] = input_path
-                return {
-                    "store": ReportStore(),
-                    "report": {
-                        "summary": {
-                            "chapters_done": 2,
-                            "chapters_total": 2,
-                            "terms": 3,
-                            "open_conflicts": 0,
-                            "backtranslation_issues": 0,
-                        }
-                    },
-                }
-
-        with (
-            patch("babel.cli._load_config", return_value=cfg),
-            patch("babel.pipeline.orchestrator.Orchestrator", FakeOrchestrator),
-            patch("babel.cli.os.path.isfile", return_value=True),
-        ):
-            result = CliRunner().invoke(app, ["report", "input.epub"])
-
-        self.assertEqual(result.exit_code, 0, result.output)
-        self.assertEqual(captured["input"], "input.epub")
-        self.assertIn("state/book/report.json", result.output)
 
     def test_translate_expected_errors_are_printed_without_traceback(self):
         cfg = Config.from_dict({"llm": {"provider": "fake", "tiers": {"strong": {"model": "p"}}}})
@@ -508,7 +400,7 @@ class TestCliConfig(unittest.TestCase):
                     ),
                     patch("babel.cli.os.path.isfile", return_value=True),
                 ):
-                    result = CliRunner().invoke(app, ["translate", "input.pdf"])
+                    result = CliRunner().invoke(app, ["translate", "input.epub"])
 
                 self.assertEqual(result.exit_code, 1, result.output)
                 self.assertIn(str(error), result.output)

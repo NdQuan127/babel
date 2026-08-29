@@ -13,10 +13,8 @@ import re
 from copy import deepcopy
 
 from .epub_reader import read_epub
-from .fb2_reader import read_fb2
 from .html_reader import read_html
 from .models import KIND_TEXT, Chapter, Document, Segment
-from .pdf_reader import read_pdf
 from .text_reader import read_text
 
 # Common end-of-sentence punctuation for splitting long segments
@@ -110,9 +108,6 @@ def load_document(
     source_lang: str,
     target_lang: str,
     split_segments: int = 0,
-    *,
-    cache_dir: str | None = None,
-    source_hash: str | None = None,
 ) -> Document:
     """Load document by file extension, splitting segments exceeding limit."""
     ext = os.path.splitext(path)[1].lower()
@@ -120,23 +115,11 @@ def load_document(
         doc = read_epub(path, source_lang, target_lang)
     elif ext in (".md", ".markdown", ".txt", ".text"):
         doc = read_text(path, source_lang, target_lang)
-    elif ext == ".fb2":
-        doc = read_fb2(path, source_lang, target_lang)
     elif ext in (".html", ".htm", ".xhtml"):
         doc = read_html(path, source_lang, target_lang)
-    elif ext == ".pdf":
-        if cache_dir is None:
-            raise ValueError("PDF reading requires cache directory")
-        doc = read_pdf(
-            path,
-            source_lang,
-            target_lang,
-            cache_dir=cache_dir,
-            source_hash=source_hash,
-        )
     else:
         raise ValueError(
-            f"Unsupported format: {ext} (supported: .epub, .txt, .md, .fb2, .html, .xhtml, .pdf)"
+            f"Unsupported format: {ext} (supported: .epub, .txt, .md, .html, .xhtml)"
         )
 
     if split_segments and split_segments > 0:

@@ -14,7 +14,6 @@ _OUT_EXT = {
     "txt": ".txt",
     "html": ".html",
     "markdown": ".md",
-    "pdf": ".pdf",
 }
 
 

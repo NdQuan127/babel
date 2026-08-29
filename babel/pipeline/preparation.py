@@ -43,17 +43,9 @@ class PreparationService:
         *,
         progress: ProgressFn | None = None,
     ) -> RunStore:
-        """Locate existing state corresponding to input file without initializing new translation tasks.
-
-        PDF state directory is derived directly from filename, allowing check before calling MinerU;
-        EPUB only reads OPF for book title without full ingest (full parse annotates every resource, which is
-        unnecessary just for directory location and is re-annotated during export). Other formats parse book title
-        locally to obtain the identical state directory.
-        """
+        """Locate existing state corresponding to input file without initializing new translation tasks."""
         ext = os.path.splitext(input_path)[1].lower()
-        if ext == ".pdf":
-            title = os.path.splitext(os.path.basename(input_path))[0]
-        elif ext == ".epub":
+        if ext == ".epub":
             if progress:
                 progress(0, 0, "Locating translation progress...")
             title = peek_epub_title(input_path)
@@ -76,7 +68,6 @@ class PreparationService:
             raise ValueError("No translation progress found. Please run `translate` first.")
         self._runtime.ensure_store_source(store, input_path)
         self._runtime.bind_llm_events(store)
-        self._runtime.attach_metrics_store(store)
         return store
 
     def prepare(
@@ -85,50 +76,7 @@ class PreparationService:
         *,
         progress: ProgressFn | None = None,
     ) -> RunStore:
-        """Parse input and locate state directory; complete initialization within book lock on first run.
-
-        PDF state directory is determined directly by filename, allowing resumption check on manifest
-        to avoid redundant external conversion; HTML produced by first conversion is cached in the state directory.
-        """
-        if os.path.splitext(input_path)[1].lower() == ".pdf":
-            # PDF title is fixed to file basename, determining state directory before initial parsing.
-            pdf_title = os.path.splitext(os.path.basename(input_path))[0]
-            run_dir = os.path.join(self._runtime.config.state_dir, slugify(pdf_title))
-            store = RunStore(run_dir)
-            self._runtime.bind_llm_events(store)
-            self._runtime.attach_metrics_store(store)
-            with store.lock():
-                if store.exists():
-                    self._runtime.ensure_store_source(store, input_path)
-                    store.log_event(
-                        "run_resumed",
-                        input_path=input_path,
-                        run_dir=store.run_dir,
-                    )
-                    return store
-                if progress:
-                    progress(0, 0, "Parsing document...")
-                source_hash = self._runtime.initial_source_sha256(input_path)
-                # Retain initialization mark on failure to preserve failed run accounting across retries.
-                store.begin_initialization(source_hash)
-                doc = load_document(
-                    input_path,
-                    self._runtime.config.source_lang,
-                    self._runtime.config.target_lang,
-                    split_segments=self._runtime.config.segment.max_chars_per_segment,
-                    cache_dir=store.source_dir,
-                    source_hash=source_hash,
-                )
-                if self._runtime.source_sha256(input_path) != source_hash:
-                    raise ValueError("PDF changed during parsing; please ensure file is stable and retry.")
-                return self._prepare_locked(
-                    doc,
-                    store,
-                    input_path,
-                    progress,
-                    source_hash=source_hash,
-                )
-
+        """Parse input and locate state directory; complete initialization within book lock on first run."""
         if progress:
             progress(0, 0, "Parsing document...")
         source_hash = self._runtime.initial_source_sha256(input_path)
@@ -144,7 +92,6 @@ class PreparationService:
         run_dir = os.path.join(self._runtime.config.state_dir, slugify(doc.title))
         store = RunStore(run_dir)
         self._runtime.bind_llm_events(store)
-        self._runtime.attach_metrics_store(store)
         with store.lock():
             return self._prepare_locked(
                 doc,
@@ -224,12 +171,9 @@ class PreparationService:
                 target_lang=doc.target_lang,
                 chapters=len(doc.chapters),
                 config={
-                    "review": self._runtime.config.pipeline.review,
-                    "polish": self._runtime.config.pipeline.polish,
-                    "backtranslate_sample": (self._runtime.config.pipeline.backtranslate_sample),
                     "book_understanding": self._runtime.config.pipeline.book_understanding,
-                    "review_concurrency": self._runtime.config.pipeline.review_concurrency,
-                    "review_output_retries": (self._runtime.config.pipeline.review_output_retries),
+                    "prescan_concurrency": self._runtime.config.pipeline.prescan_concurrency,
+                    "glossary_scope": self._runtime.config.pipeline.glossary_scope,
                 },
             )
         finally:

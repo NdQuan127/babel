@@ -22,9 +22,6 @@ from inspect import signature
 from typing import Any
 
 from ..agents.analyzer import Analyzer
-from ..agents.annotation_aligner import AnnotationAligner
-from ..agents.polisher import Polisher
-from ..agents.reviewer import BackTranslator, Reviewer
 from ..agents.synopsis import Synopsizer
 from ..agents.translator import Translator
 from ..config import Config
@@ -33,111 +30,23 @@ from ..llm.base import LLMClient
 from ..llm.factory import build_client
 from ..llm.usage import merge_usage_summaries, usage_delta
 from .language import normalize_lang
-from .metrics import RunMetricsRecorder
 from .runstore import RunStore, source_sha256
 
 ProgressFn = Callable[[int, int, str], None]
 
-# Per-run metrics ledger (run_metrics/) is disabled by default; set to True when needed.
-_RUN_METRICS_ENABLED = False
-
-
-def _record_run_metrics(
-    operation: str,
-    requested_steps: list[str],
-    *,
-    invocation_fields: tuple[str, ...] = (),
-) -> Callable:
-    """Add per-run metrics tracking to fixed entry points while permitting safe nesting between entry points."""
-
-    def decorator(func: Callable) -> Callable:
-        call_signature = signature(func)
-
-        @wraps(func)
-        def wrapped(
-            self,
-            input_path: str,
-            *args: Any,
-            **kwargs: Any,
-        ) -> Any:
-            bound = call_signature.bind(self, input_path, *args, **kwargs)
-            bound.apply_defaults()
-            invocation = {name: bound.arguments.get(name) for name in invocation_fields}
-            # Decorator attached to Orchestrator methods; ledger is held by Runtime to avoid reverse dependency.
-            with self._runtime.run_metrics_session(
-                input_path,
-                operation=operation,
-                requested_steps=requested_steps,
-                invocation=invocation,
-            ):
-                return func(self, input_path, *args, **kwargs)
-
-        return wrapped
-
-    return decorator
-
-
-def _record_pipeline_metrics(func: Callable) -> Callable:
-    """Create a single top-level pipeline ledger for dynamic step sets."""
-
-    call_signature = signature(func)
-
-    @wraps(func)
-    def wrapped(
-        self,
-        input_path: str,
-        steps,
-        *args: Any,
-        **kwargs: Any,
-    ) -> Any:
-        normalized_steps = set(steps)
-        bound = call_signature.bind(
-            self,
-            input_path,
-            normalized_steps,
-            *args,
-            **kwargs,
-        )
-        bound.apply_defaults()
-        with self._runtime.run_metrics_session(
-            input_path,
-            operation="pipeline",
-            requested_steps=sorted(normalized_steps),
-            invocation={
-                "out_format": bound.arguments["out_format"],
-                "pdf_engine": bound.arguments["pdf_engine"],
-            },
-        ):
-            return func(
-                self,
-                input_path,
-                normalized_steps,
-                *args,
-                **kwargs,
-            )
-
-    return wrapped
-
 
 class PipelineRuntime:
-    """Pipeline shared runtime: Client, Agents, usage, metrics, language, and source identity."""
+    """Pipeline shared runtime: Client, Agents, usage, language, and source identity."""
 
     def __init__(self, config: Config, client: LLMClient | None = None):
         """Initialize shared LLM client, usage checkpoints, and pipeline agents."""
         self.config = config
         self.client = client or build_client(config)
-        # Client stats accumulate in-process; checkpoint extracts only new increments per save.
         self._usage_checkpoint = self.client.usage_summary()
         self.analyzer = Analyzer(self.client, config)
         self.synopsizer = Synopsizer(self.client, config)
         self.translator = Translator(self.client, config)
-        self.reviewer = Reviewer(self.client, config)
-        self.backtrans = BackTranslator(self.client, config)
-        self.polisher = Polisher(self.client, config)
         self.extractor = GlossaryExtractor(self.client, config)
-        self.annotation_aligner = AnnotationAligner(self.client, config)
-        self._active_run_metrics: RunMetricsRecorder | None = None
-        self._run_metrics_suppressed = False
 
     # ── Events and Usage ──────────────────────────────────────────────────
     def log_event(self, store: RunStore, event: str, **payload: Any) -> None:
@@ -179,130 +88,13 @@ class PipelineRuntime:
         )
         return cumulative
 
-    # ── Run Metrics ───────────────────────────────────────────────────────
-    @contextmanager
-    def run_metrics_session(
-        self,
-        input_path: str,
-        *,
-        operation: str,
-        requested_steps: list[str],
-        invocation: dict[str, Any] | None = None,
-    ) -> Iterator[RunMetricsRecorder | None]:
-        """Create a metrics session for a top-level operation; nested entry points reuse existing."""
-        active = self._active_run_metrics
-        if active is not None:
-            yield active
-            return
-        if self._run_metrics_suppressed or not _RUN_METRICS_ENABLED:
-            yield None
-            return
-
-        try:
-            recorder = RunMetricsRecorder.start(
-                operation=operation,
-                requested_steps=requested_steps,
-                input_path=input_path,
-                config=self.config,
-                client=self.client,
-                invocation=invocation,
-            )
-        except Exception as metrics_error:
-            warnings.warn(
-                f"Failed to start run metrics: {type(metrics_error).__name__}",
-                RuntimeWarning,
-                stacklevel=2,
-            )
-            self._run_metrics_suppressed = True
-            try:
-                yield None
-            finally:
-                self._run_metrics_suppressed = False
-            return
-
-        self._active_run_metrics = recorder
-        status = "failed"
-        error: BaseException | None = None
-        try:
-            yield recorder
-            status = "completed"
-        except BaseException as exc:
-            error = exc
-            raise
-        finally:
-            try:
-                recorder.finish(self.client, status=status, error=error)
-            except Exception as metrics_error:
-                warnings.warn(
-                    f"Failed to save run metrics: {type(metrics_error).__name__}",
-                    RuntimeWarning,
-                    stacklevel=2,
-                )
-            self._active_run_metrics = None
-
-    @contextmanager
-    def metric_stage(self, name: str) -> Iterator[None]:
-        """Record stage execution time in active run ledger; no-op if no active ledger."""
-        if self._active_run_metrics is None:
-            yield
-            return
-        with self._active_run_metrics.stage(name):
-            yield
-
-    def measure_stage_call(
-        self,
-        name: str,
-        func: Callable[..., Any],
-        *args: Any,
-        **kwargs: Any,
-    ) -> Any:
-        """Measure stage timing for a function call and return result or propagate exception."""
-        with self.metric_stage(name):
-            return func(*args, **kwargs)
-
-    def attach_metrics_store(self, store: RunStore) -> None:
-        """Attach top-level run ledger to persist with book state."""
-        if self._active_run_metrics is not None:
-            try:
-                self._active_run_metrics.attach_store(store)
-            except Exception as metrics_error:
-                warnings.warn(
-                    f"Failed to bind run metrics store: {type(metrics_error).__name__}",
-                    RuntimeWarning,
-                    stacklevel=2,
-                )
-
-    def capture_metrics_state(self, store: RunStore) -> None:
-        """Freeze end state from live state or export snapshot to prevent progress pollution."""
-        if self._active_run_metrics is None:
-            return
-        try:
-            self._active_run_metrics.capture_state(store)
-        except Exception as metrics_error:
-            warnings.warn(
-                f"Failed to capture run end state: {type(metrics_error).__name__}",
-                RuntimeWarning,
-                stacklevel=2,
-            )
-
     # ── Source File Identity ──────────────────────────────────────────────
     def source_sha256(self, input_path: str) -> str:
-        """Recalculate source file hash at state consumption boundary."""
-        if self._active_run_metrics is not None:
-            verified = self._active_run_metrics.verify_input_sha256(input_path)
-            if verified is not None:
-                return verified
-        digest = source_sha256(input_path)
-        if self._active_run_metrics is not None:
-            self._active_run_metrics.input["sha256"] = digest
-        return digest
+        """Calculate source file hash."""
+        return source_sha256(input_path)
 
     def initial_source_sha256(self, input_path: str) -> str:
-        """Get pre-parsing content snapshot; reuse metrics snapshot if available."""
-        if self._active_run_metrics is not None:
-            initial = self._active_run_metrics.input.get("sha256")
-            if isinstance(initial, str):
-                return initial
+        """Get pre-parsing content snapshot."""
         return source_sha256(input_path)
 
     def ensure_store_source(self, store: RunStore, input_path: str) -> str:
@@ -328,11 +120,7 @@ class PipelineRuntime:
             self.analyzer,
             self.synopsizer,
             self.translator,
-            self.reviewer,
-            self.backtrans,
-            self.polisher,
             self.extractor,
-            self.annotation_aligner,
         ):
             ag.src = resolved
             ag.tgt = self.config.target_lang

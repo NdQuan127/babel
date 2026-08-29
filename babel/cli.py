@@ -56,7 +56,6 @@ _CONFIG: dict[str, Any] = {"path": "config.yaml", "skip_api_check": False}
 _API_CHECK_EXEMPT_COMMANDS = {
     "assemble",
     "glossary",
-    "report",
     "status",
 }
 
@@ -200,18 +199,9 @@ def _require_input_file(input_path: str) -> None:
 def _validate_output_format(fmt: str) -> str:
     """Validate and normalize requested output format."""
     normalized = fmt.strip().lower()
-    allowed = {"epub", "txt", "html", "markdown", "pdf"}
+    allowed = {"epub", "txt", "html", "markdown"}
     if normalized not in allowed:
-        console.print(f"[red]Unsupported output format: {fmt} (allowed: epub / txt / html / markdown / pdf)[/]")
-        raise typer.Exit(2)
-    return normalized
-
-
-def _validate_pdf_engine(engine: str) -> str:
-    """Validate and normalize PDF rendering engine."""
-    normalized = engine.strip().lower()
-    if normalized not in {"weasyprint", "fpdf2"}:
-        console.print(f"[red]Unsupported PDF engine: {engine} (allowed: weasyprint / fpdf2)[/]")
+        console.print(f"[red]Unsupported output format: {fmt} (allowed: epub / txt / html / markdown)[/]")
         raise typer.Exit(2)
     return normalized
 
@@ -219,14 +209,9 @@ def _validate_pdf_engine(engine: str) -> str:
 def _runstore_for(config: Config, input_path: str) -> RunStore:
     """Locate existing RunStore for input file without creating it."""
     _require_input_file(input_path)
-    if os.path.splitext(input_path)[1].lower() == ".pdf":
-        title = os.path.splitext(os.path.basename(input_path))[0]
-        run_dir = os.path.join(config.state_dir, slugify(title))
-        store = RunStore(run_dir, create=False)
-    else:
-        doc = load_document(input_path, config.source_lang, config.target_lang)
-        run_dir = os.path.join(config.state_dir, slugify(doc.title))
-        store = RunStore(run_dir, create=False)
+    doc = load_document(input_path, config.source_lang, config.target_lang)
+    run_dir = os.path.join(config.state_dir, slugify(doc.title))
+    store = RunStore(run_dir, create=False)
     if store.exists():
         with store.lock():
             store.ensure_source_identity(input_path)
@@ -259,9 +244,6 @@ def _translate_impl(
     chapter: int | None = None,
     fmt: str = "epub",
     out: str | None = None,
-    pdf_engine: str = "weasyprint",
-    polish: bool | None = None,
-    review: bool | None = None,
     mono: bool | None = None,
     bilingual: bool | None = None,
 ) -> None:
@@ -272,9 +254,6 @@ def _translate_impl(
             chapter=chapter,
             fmt=fmt,
             out=out,
-            pdf_engine=pdf_engine,
-            polish=polish,
-            review=review,
             mono=mono,
             bilingual=bilingual,
         )
@@ -289,9 +268,6 @@ def _translate_impl_or_raise(
     chapter: int | None = None,
     fmt: str = "epub",
     out: str | None = None,
-    pdf_engine: str = "weasyprint",
-    polish: bool | None = None,
-    review: bool | None = None,
     mono: bool | None = None,
     bilingual: bool | None = None,
 ) -> None:
@@ -300,12 +276,7 @@ def _translate_impl_or_raise(
 
     _require_input_file(input_path)
     fmt = _validate_output_format(fmt)
-    pdf_engine = _validate_pdf_engine(pdf_engine)
     config = _load_config()
-    if polish is not None:
-        config.pipeline.polish = polish
-    if review is not None:
-        config.pipeline.review = review
     if mono is not None:
         config.output.mono = mono
     if bilingual is not None:
@@ -316,8 +287,6 @@ def _translate_impl_or_raise(
             ignored.append("--format")
         if out is not None:
             ignored.append("--out")
-        if review is not None:
-            ignored.append("--review/--no-review")
         if mono is not None:
             ignored.append("--mono/--no-mono")
         if bilingual is not None:
@@ -355,25 +324,11 @@ def _translate_impl_or_raise(
             progress=cb,
             out_format=fmt,
             out_path=out,
-            pdf_engine=pdf_engine,
         )
 
-    s = result["report"]["summary"]
-    console.print(
-        f"[bold green]Complete[/]: {s['chapters_done']}/{s['chapters_total']} chapters, {s['terms']} terms."
-    )
     _print_usage({"usage": result["store"].load_usage() or {}})
     for path in result.get("outputs") or [result["output"]]:
         console.print(f"Translation: [bold]{path}[/]")
-    if result.get("review_dir"):
-        review_result = result.get("review_result") or {}
-        review_summary = review_result.get("summary") or {}
-        console.print(
-            f"Review result: {review_result.get('termination', 'unknown')}, "
-            f"{review_summary.get('issue_count', 0)} issues, "
-            f"{review_summary.get('change_count', 0)} change suggestions."
-        )
-        console.print(f"Review directory: {result['review_dir']}")
 
 
 def _prepare_impl(input_path: str) -> None:
@@ -458,38 +413,23 @@ def _print_usage(report: dict) -> None:
 def translate(
     input: str = typer.Argument(
         ...,
-        help="Book to translate (EPUB / FB2 / TXT / Markdown / HTML / PDF)",
+        help="Book to translate (EPUB / TXT / Markdown / HTML)",
     ),
     chapter: int | None = typer.Option(
         None,
         "--chapter",
         min=0,
-        help="Translate and save only specified chapter (0-based); skips review, report, and export",
+        help="Translate and save only specified chapter (0-based)",
     ),
     fmt: str = typer.Option(
         "epub",
         "--format",
-        help="Final export format: epub / txt / html / markdown / pdf",
+        help="Final export format: epub / txt / html / markdown",
     ),
     out: str | None = typer.Option(
         None,
         "--out",
         help="Monolingual output path (default: output/ next to source file)",
-    ),
-    pdf_engine: str = typer.Option(
-        "weasyprint",
-        "--pdf-engine",
-        help="PDF rendering engine: weasyprint (default) / fpdf2",
-    ),
-    polish: bool | None = typer.Option(
-        None,
-        "--polish/--no-polish",
-        help="Override pipeline.polish: whether to polish translation",
-    ),
-    review: bool | None = typer.Option(
-        None,
-        "--review/--no-review",
-        help="Override pipeline.review: whether to review full book",
     ),
     mono: bool | None = typer.Option(
         None,
@@ -508,9 +448,6 @@ def translate(
         chapter=chapter,
         fmt=fmt,
         out=out,
-        pdf_engine=pdf_engine,
-        polish=polish,
-        review=review,
         mono=mono,
         bilingual=bilingual,
     )
@@ -520,48 +457,11 @@ def translate(
 def prepare(
     input: str = typer.Argument(
         ...,
-        help="Book to prepare (EPUB / FB2 / TXT / Markdown / HTML / PDF)",
+        help="Book to prepare (EPUB / TXT / Markdown / HTML)",
     ),
 ) -> None:
     """Run book analysis, language detection, and summary pre-scan without translation."""
     _prepare_impl(input)
-
-
-@app.command(rich_help_panel="Quality Assurance")
-def review(
-    input: str = typer.Argument(..., help="Source file whose chapters have all been translated"),
-):
-    """Run full evidence gathering, shadow fixes, and blind review without modifying text."""
-    from .pipeline.orchestrator import Orchestrator
-
-    _require_input_file(input)
-    config = _load_config()
-    orch = Orchestrator(config)
-
-    try:
-        with Progress(
-            SpinnerColumn(),
-            TextColumn("[progress.description]{task.description}"),
-            BarColumn(),
-            MofNCompleteColumn(),
-            TimeElapsedColumn(),
-            console=console,
-        ) as prog:
-            cb = _RichProgressBridge(prog, "Preparing review...")
-            result = orch.run_review(input, progress=cb)
-    except (IngestError, ImportError, OSError, ValueError) as error:
-        console.print(f"[red]Error: {error}[/]")
-        raise typer.Exit(1) from None
-
-    review_result = result["review_result"]
-    summary = review_result["summary"]
-    console.print(
-        f"[bold green]Full-book Agent review complete[/]: {review_result['termination']}, "
-        f"{summary['issue_count']} issues remaining, "
-        f"{summary['change_count']} change suggestions generated."
-    )
-    console.print("Review suggestions are read-only advisory; chapter translations were not modified.")
-    console.print(f"Review directory: {result['review_dir']}")
 
 
 # ── Query / Subcommands ─────────────────────────────────────────────────────
@@ -685,12 +585,7 @@ def assemble(
     fmt: str = typer.Option(
         "epub",
         "--format",
-        help="Export format: epub / txt / html / markdown / pdf",
-    ),
-    pdf_engine: str = typer.Option(
-        "weasyprint",
-        "--pdf-engine",
-        help="PDF rendering engine: weasyprint (default) / fpdf2",
+        help="Export format: epub / txt / html / markdown",
     ),
     mono: bool | None = typer.Option(
         None,
@@ -709,7 +604,6 @@ def assemble(
 
     config = _load_config()
     fmt = _validate_output_format(fmt)
-    pdf_engine = _validate_pdf_engine(pdf_engine)
     _require_input_file(input)
     if mono is not None:
         config.output.mono = mono
@@ -720,7 +614,6 @@ def assemble(
             input,
             out_format=fmt,
             out_path=out,
-            pdf_engine=pdf_engine,
         )
     except (IngestError, OSError, ValueError) as error:
         console.print(f"[red]Error: {error}[/]")
@@ -728,31 +621,6 @@ def assemble(
     paths = result["outputs"]
     for path in paths:
         console.print(f"Generated translation: [bold]{path}[/]")
-
-
-@app.command(rich_help_panel="Status & Output")
-def report(
-    input: str = typer.Argument(..., help="Source file with established translation state"),
-) -> None:
-    """Generate translation quality report from existing state without calling LLM."""
-    from .llm.providers.fake import FakeClient
-    from .pipeline.orchestrator import Orchestrator
-
-    config = _load_config()
-    _require_input_file(input)
-    try:
-        result = Orchestrator(config, client=FakeClient()).run_report(input)
-    except (IngestError, OSError, ValueError) as error:
-        console.print(f"[red]Error: {error}[/]")
-        raise typer.Exit(1) from None
-    store = result["store"]
-    rep = result["report"]
-    s = rep["summary"]
-    console.print(f"Translation report saved to {store.report_path}")
-    console.print(
-        f"  Chapters {s['chapters_done']}/{s['chapters_total']}  Terms {s['terms']}  "
-        f"Open conflicts {s['open_conflicts']}  Back-translation issues {s['backtranslation_issues']}"
-    )
 
 
 app.add_typer(glossary_app, name="glossary", rich_help_panel="Glossary")

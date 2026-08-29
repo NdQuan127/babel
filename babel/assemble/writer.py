@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from ..pipeline.runstore import RunStore
-from .about import append_about_page
 from .epub_writer import (
     _assemble_epub,
     _build_epub_from_chapters,
@@ -14,13 +13,11 @@ from .epub_writer import (
 )
 from .html_renderer import _render_chapter_html, _render_segments_html
 from .html_writer import _assemble_html
-from .pdf_writer import _assemble_pdf, _normalize_html_for_fpdf
 from .text_writer import _assemble_markdown, _assemble_text
 from .writer_common import (
     _OUT_EXT,
     _default_out,
     _ensure_parent_dir,
-    _epub_lang,
     bilingual_out_path,
 )
 
@@ -29,7 +26,6 @@ __all__ = [
     "bilingual_out_path",
     "_default_out",
     "_inject_bilingual_style",
-    "_normalize_html_for_fpdf",
     "_render_chapter_html",
     "_render_segments_html",
     "_rewrite_html_document",
@@ -46,8 +42,6 @@ def assemble(
     bilingual: bool = False,
     order: str = "target_first",
     preserve_source_style: bool = False,
-    about_page: bool = True,
-    pdf_engine: str = "weasyprint",
 ) -> str:
     """Generate output translation file in specified format."""
     if out_format not in _OUT_EXT:
@@ -55,7 +49,7 @@ def assemble(
         raise ValueError(f"Unsupported output format: {out_format} (supported: {supported})")
 
     m = store.load_manifest()
-    tgt = m.get("target_lang") or "zh"
+    tgt = m.get("target_lang") or "vi"
     if out_format == "txt":
         out_path = out_path or _default_out(source_path, "txt", "", target_lang=tgt, bilingual=bilingual)
         _ensure_parent_dir(out_path)
@@ -77,22 +71,11 @@ def assemble(
         )
         _ensure_parent_dir(out_path)
         return _assemble_markdown(store, out_path, bilingual=bilingual, order=order)
-    if out_format == "pdf":
-        out_path = out_path or _default_out(source_path, "pdf", "", target_lang=tgt, bilingual=bilingual)
-        _ensure_parent_dir(out_path)
-        return _assemble_pdf(
-            store,
-            source_path,
-            out_path,
-            engine=pdf_engine,
-            bilingual=bilingual,
-            order=order,
-            preserve_source_style=preserve_source_style,
-        )
+
     out_path = out_path or _default_out(source_path, "epub", "", target_lang=tgt, bilingual=bilingual)
     _ensure_parent_dir(out_path)
     if m["fmt"] == "epub":
-        result = _assemble_epub(
+        return _assemble_epub(
             store,
             source_path,
             out_path,
@@ -100,8 +83,8 @@ def assemble(
             order=order,
             preserve_source_style=preserve_source_style,
         )
-    elif m["fmt"] in {"html", "pdf"}:
-        result = _build_epub_from_html_templates(
+    if m["fmt"] == "html":
+        return _build_epub_from_html_templates(
             store,
             source_path,
             out_path,
@@ -109,15 +92,11 @@ def assemble(
             order=order,
             preserve_source_style=preserve_source_style,
         )
-    else:
-        result = _build_epub_from_chapters(
-            store,
-            source_path,
-            out_path,
-            bilingual=bilingual,
-            order=order,
-            preserve_source_style=preserve_source_style,
-        )
-    if about_page:
-        append_about_page(result, _epub_lang(m.get("target_lang", "zh")))
-    return result
+    return _build_epub_from_chapters(
+        store,
+        source_path,
+        out_path,
+        bilingual=bilingual,
+        order=order,
+        preserve_source_style=preserve_source_style,
+    )

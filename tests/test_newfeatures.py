@@ -314,11 +314,6 @@ class TestRunAll(unittest.TestCase):
                         "provider": "fake",
                         "tiers": {"strong": {"model": "p"}, "cheap": {"model": "f"}},
                     },
-                    "pipeline": {
-                        "review": True,
-                        "polish": True,
-                        "backtranslate_sample": 0.0,
-                    },
                     "paths": {"state_dir": state},
                 }
             )
@@ -341,7 +336,6 @@ class TestRunAll(unittest.TestCase):
             event_names = [e["event"] for e in events]
             self.assertIn("run_initialized", event_names)
             self.assertIn("batch_translated", event_names)
-            self.assertIn("report_saved", event_names)
             self.assertIn("assembled", event_names)
             translated = next(e for e in events if e["event"] == "batch_translated")
             self.assertTrue(translated["segments"])

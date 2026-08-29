@@ -29,24 +29,9 @@ segment:
 
 # ── Tùy chọn Pipeline ───────────────────────────────────────────────────────
 pipeline:
-  review: false # Tự động thẩm định & soát lỗi toàn bộ tác phẩm sau khi dịch xong
-  align_retry_limit: 2
-  polish: true # Vòng trau chuốt (polish) để nâng cao chất lượng văn phong
-  backtranslate_sample: 0 # Tỷ lệ kiểm tra dịch ngược (0 = tắt)
   rolling_context_segments: 6 # Số đoạn dịch liền trước được đưa vào ngữ cảnh nối tiếp
   book_understanding: true # Tiền phân tích bối cảnh, hồ sơ nhân vật và tóm tắt chương
   prescan_concurrency: 4 # Số luồng quét tóm tắt chương đồng thời
-  annotation_alignment: true # Căn chỉnh liên kết chú thích EPUB
-  annotation_alignment_concurrency: 4
-  review_concurrency: 4
-  review_output_retries: 2
-  review_agent_loop: true
-  review_agent_tier: strong
-  review_agent_max_evidence_rounds: 2
-  review_conflict_arbitration: true
-  review_fix_loop: true
-  review_fix_max_rounds: 2
-  review_clean_confirmations: 2
   glossary_scope: chapter # chapter (chỉ nạp thuật ngữ chương hiện tại), full (toàn bộ)
 
 # ── Chiến lược Kính ngữ & Hậu tố (Tiếng Nhật -> Tiếng Việt) ─────────────────
@@ -70,4 +55,3 @@ output:
   bilingual: false      # Xuất bản dịch song ngữ đối chiếu (.vi-bi.epub)
   bilingual_order: target_first # target_first (tiếng Việt trước, nguyên tác sau)
   bilingual_preserve_source_style: false
-  about_page: true      # Nhúng trang 'Về bản dịch này' vào cuối sách EPUB

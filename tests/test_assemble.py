@@ -19,8 +19,6 @@ from tests.sample_data import (
     write_sample_epub,
     write_sample_txt,
 )
-from babel.assemble.about import append_about_page
-from babel.assemble.report import build_report
 from babel.assemble.writer import (
     _inject_bilingual_style,
     _render_chapter_html,
@@ -36,22 +34,6 @@ from babel.ingest.segmenter import load_document
 from babel.llm.providers.fake import FakeClient
 from babel.pipeline.orchestrator import Orchestrator
 from babel.pipeline.runstore import RunStore
-
-_FB2_WITH_IMAGES = """\
-<?xml version="1.0" encoding="utf-8"?>
-<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"
-             xmlns:xlink="http://www.w3.org/1999/xlink">
-<description><title-info>
-  <book-title>Illustrated Book</book-title>
-  <coverpage><image xlink:href="#cover.jpg"/></coverpage>
-</title-info></description>
-<body><section><title><p>Chapter</p></title>
-  <image xlink:href="#inside.png"/><p>Illustrated text.</p>
-</section></body>
-<binary id="cover.jpg" content-type="image/jpeg">Y292ZXItYnl0ZXM=</binary>
-<binary id="inside.png" content-type="image/png">aW5zaWRlLWJ5dGVz</binary>
-</FictionBook>
-"""
 
 
 def _write_vertical_epub(path: str) -> None:
@@ -133,8 +115,7 @@ def _config(state_dir: str):
                 "provider": "fake",
                 "tiers": {"strong": {"model": "p"}, "cheap": {"model": "f"}},
             },
-            "pipeline": {"review": True, "polish": True, "backtranslate_sample": 0.0},
-            "paths": {"state_dir": state_dir},
+                        "paths": {"state_dir": state_dir},
         }
     )
 
@@ -146,32 +127,6 @@ def _run(input_path, state_dir):
 
 
 class TestAssembleText(unittest.TestCase):
-    def test_fb2_images_and_cover_are_preserved_in_generated_epub(self):
-        with tempfile.TemporaryDirectory() as d:
-            fb2 = os.path.join(d, "illustrated.fb2")
-            with open(fb2, "w", encoding="utf-8") as file:
-                file.write(_FB2_WITH_IMAGES)
-            store, _ = _run(fb2, os.path.join(d, "state"))
-
-            out = assemble(store, fb2, out_format="epub", about_page=False)
-
-            with zipfile.ZipFile(out) as archive:
-                names = archive.namelist()
-                cover_name = next(name for name in names if name.endswith("images/cover.jpg"))
-                inside_name = next(name for name in names if name.endswith("images/inside.png"))
-                chapter_name = next(name for name in names if name.endswith("/ch0.xhtml"))
-                chapter = BeautifulSoup(archive.read(chapter_name), "html.parser")
-                package_name = next(name for name in names if name.endswith("content.opf"))
-                package = BeautifulSoup(archive.read(package_name), "xml")
-
-                self.assertEqual(archive.read(cover_name), b"cover-bytes")
-                self.assertEqual(archive.read(inside_name), b"inside-bytes")
-
-        image = chapter.find("img", src="images/inside.png")
-        self.assertIsNotNone(image)
-        cover_item = package.find("item", properties="cover-image")
-        self.assertIsNotNone(cover_item)
-
     def test_txt_input_to_txt(self):
         with tempfile.TemporaryDirectory() as d:
             txt = os.path.join(d, "novel.txt")
@@ -183,24 +138,7 @@ class TestAssembleText(unittest.TestCase):
             self.assertEqual(os.path.dirname(out), os.path.join(d, "output"))
             with open(out, encoding="utf-8") as f:
                 content = f.read()
-            self.assertIn("Chuốt 0", content)  # Translated content written
-
-    def test_about_page_is_not_written_when_opf_cannot_reference_it(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = os.path.join(directory, "broken.epub")
-            with zipfile.ZipFile(path, "w") as archive:
-                archive.writestr(
-                    "META-INF/container.xml",
-                    """<container><rootfiles>
-                    <rootfile full-path="content.opf"/>
-                    </rootfiles></container>""",
-                )
-                archive.writestr("content.opf", "<package><metadata/></package>")
-
-            self.assertFalse(append_about_page(path, "zh-Hans"))
-
-            with zipfile.ZipFile(path) as archive:
-                self.assertFalse(any("babel-about" in name for name in archive.namelist()))
+            self.assertIn("Dịch 0", content)  # Translated content written
 
     def test_bilingual_rewrite_removes_temporary_file_on_failure(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -222,21 +160,6 @@ class TestAssembleText(unittest.TestCase):
 
             self.assertFalse(os.path.exists(path + ".tmp"))
 
-    def test_pipeline_passes_about_page_config_to_writer(self):
-        with tempfile.TemporaryDirectory() as d:
-            txt = os.path.join(d, "novel.txt")
-            write_sample_txt(txt)
-            cfg = _config(os.path.join(d, "state"))
-            cfg.output.about_page = False
-            orch = Orchestrator(cfg, client=FakeClient(handler=routing_handler))
-
-            result = orch.run_all(txt, out_format="epub")
-
-            with zipfile.ZipFile(result["output"]) as z:
-                self.assertFalse(
-                    any(name.endswith("babel-about.xhtml") for name in z.namelist())
-                )
-
     def test_txt_input_to_epub(self):
         with tempfile.TemporaryDirectory() as d:
             txt = os.path.join(d, "novel.txt")
@@ -247,17 +170,11 @@ class TestAssembleText(unittest.TestCase):
             self.assertEqual(os.path.basename(out), "novel.zh.epub")
             self.assertEqual(os.path.dirname(out), os.path.join(d, "output"))
             self.assertTrue(zipfile.is_zipfile(out))
-            with zipfile.ZipFile(out) as z:
-                names = z.namelist()
-                about_name = next(
-                    name for name in names if name.endswith("babel-about.xhtml")
-                )
-                self.assertIn("关于此翻译", z.read(about_name).decode("utf-8"))
             # 重新解析生成的 EPUB，应能读出章节且含译文
             doc = load_document(out, "ja", "zh")
             self.assertGreaterEqual(len(doc.chapters), 2)
             alltext = "".join(s.source for c in doc.chapters for s in c.text_segments)
-            self.assertIn("润", alltext)
+            self.assertIn("Dịch", alltext)
 
 
 class TestAssembleEpub(unittest.TestCase):
@@ -908,7 +825,7 @@ data-tn-annotation-id="ann-0" href="chapter.xhtml#part">Chapter
             inline_segments = [s for s in persisted.segments if "epub_inline" in s.meta]
             self.assertEqual(inline_segments, [])
 
-            output = assemble(store, epub, out_format="epub", about_page=False)
+            output = assemble(store, epub, out_format="epub", )
             with zipfile.ZipFile(output) as archive:
                 rendered = BeautifulSoup(
                     archive.read("OEBPS/ch1.xhtml"),
@@ -941,7 +858,7 @@ data-tn-annotation-id="ann-0" href="chapter.xhtml#part">Chapter
                     store,
                     epub,
                     out_format="epub",
-                    about_page=False,
+                    
                 )
 
     def test_epub_render_restores_inline_images_and_breaks(self):
@@ -1142,7 +1059,7 @@ Isaac Asimov<br/><br/>Tales of the Black Widowers<br/>
                 out_path=output_path,
                 out_format="epub",
                 bilingual=True,
-                about_page=False,
+                
             )
 
             with zipfile.ZipFile(output_path) as archive:
@@ -1192,33 +1109,10 @@ Isaac Asimov<br/><br/>Tales of the Black Widowers<br/>
             self.assertTrue(zipfile.is_zipfile(out))
             with zipfile.ZipFile(out) as z:
                 html = z.read("OEBPS/ch1.xhtml").decode("utf-8")
-                about = z.read("OEBPS/babel-about.xhtml").decode("utf-8")
                 opf = BeautifulSoup(z.read("OEBPS/content.opf"), "xml")
-            self.assertIn("Chuốt 0", html)  # 译文已替换
+            self.assertIn("Dịch 0", html)  # 译文已替换
             self.assertNotIn("data-tn-id", html)  # 占位标记已清除
             self.assertNotIn("綾小路は教室", html)  # 原文已被替换
-            self.assertIn("关于此翻译", about)
-            about_item = opf.find("item", href="babel-about.xhtml")
-            self.assertIsNotNone(about_item)
-            assert about_item is not None
-            spine = opf.find("spine")
-            self.assertIsNotNone(spine)
-            assert spine is not None
-            spine_items = spine.find_all("itemref")
-            self.assertEqual(spine_items[-1].get("idref"), about_item.get("id"))
-
-    def test_about_page_can_be_disabled_for_template_epub(self):
-        with tempfile.TemporaryDirectory() as d:
-            ep = os.path.join(d, "novel.epub")
-            write_sample_epub(ep)
-            store, _ = _run(ep, os.path.join(d, "state"))
-
-            out = assemble(store, ep, out_format="epub", about_page=False)
-
-            with zipfile.ZipFile(out) as z:
-                self.assertFalse(
-                    any(name.endswith("babel-about.xhtml") for name in z.namelist())
-                )
 
     def test_vertical_epub_is_exported_as_horizontal_chinese(self):
         with tempfile.TemporaryDirectory() as d:
@@ -1305,7 +1199,7 @@ class TestTitleTranslation(unittest.TestCase):
                 source,
                 out_path=output,
                 out_format="epub",
-                about_page=False,
+                
             )
 
             with zipfile.ZipFile(output) as archive:
@@ -1372,7 +1266,7 @@ class TestTitleTranslation(unittest.TestCase):
                     source,
                     out_path=output,
                     out_format="epub",
-                    about_page=False,
+                    
                 )
 
                 with zipfile.ZipFile(output) as archive:
@@ -1463,33 +1357,7 @@ class TestTitleTranslation(unittest.TestCase):
         self.assertNotIn(">old<", dec)
 
 
-class TestReport(unittest.TestCase):
-    def test_report_summary(self):
-        with tempfile.TemporaryDirectory() as d:
-            txt = os.path.join(d, "novel.txt")
-            write_sample_txt(txt)
-            store, _ = _run(txt, os.path.join(d, "state"))
-            g = GlossaryStore(store.glossary_path)
-            report = build_report(store, g)
-            g.close()
-            s = report["summary"]
-            self.assertEqual(s["chapters_done"], s["chapters_total"])
-            self.assertEqual(s["empty_targets"], 0)  # 全部段都有译文
-            self.assertGreaterEqual(s["terms"], 1)
-            self.assertNotIn("low_confidence_terms", report)
-            self.assertNotIn("chapters_reviewed", s)
-            self.assertNotIn("review_issues", report)
-
-    def test_vietnamese_about_page_content(self):
-        from babel.assemble.about import about_xhtml
-
-        vi_content = about_xhtml("vi").decode("utf-8")
-        self.assertIn("Về bản dịch này", vi_content)
-        self.assertIn("Babel", vi_content)
-        self.assertIn("Kho lưu trữ GitHub", vi_content)
-
-        zh_content = about_xhtml("zh-Hans").decode("utf-8")
-        self.assertIn("关于此翻译", zh_content)
+class TestNaming(unittest.TestCase):
 
     def test_vietnamese_default_out_naming_and_epub_lang(self):
         from babel.assemble.writer_common import _default_out, _epub_lang

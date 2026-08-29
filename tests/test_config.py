@@ -1,4 +1,4 @@
-"""配置文件创建与加载测试。"""
+"""Configuration file creation and loading tests."""
 
 from __future__ import annotations
 
@@ -37,20 +37,11 @@ class TestConfigFileCreation(unittest.TestCase):
             self.assertFalse(cfg.output.bilingual)
             self.assertEqual(cfg.output.bilingual_order, "target_first")
             self.assertFalse(cfg.output.bilingual_preserve_source_style)
-            self.assertTrue(cfg.output.about_page)
-            self.assertFalse(cfg.pipeline.review)
-            self.assertTrue(cfg.pipeline.polish)
-            self.assertEqual(cfg.pipeline.backtranslate_sample, 0.0)
-            self.assertTrue(cfg.pipeline.annotation_alignment)
-            self.assertEqual(cfg.pipeline.review_concurrency, 4)
-            self.assertEqual(cfg.pipeline.review_output_retries, 2)
-            self.assertTrue(cfg.pipeline.review_agent_loop)
-            self.assertEqual(cfg.pipeline.review_agent_tier, "strong")
-            self.assertEqual(cfg.pipeline.review_agent_max_evidence_rounds, 2)
-            self.assertTrue(cfg.pipeline.review_conflict_arbitration)
-            self.assertTrue(cfg.pipeline.review_fix_loop)
-            self.assertEqual(cfg.pipeline.review_fix_max_rounds, 2)
-            self.assertEqual(cfg.pipeline.review_clean_confirmations, 2)
+            self.assertEqual(cfg.pipeline.align_retry_limit, 2)
+            self.assertEqual(cfg.pipeline.rolling_context_segments, 6)
+            self.assertTrue(cfg.pipeline.book_understanding)
+            self.assertEqual(cfg.pipeline.prescan_concurrency, 4)
+            self.assertEqual(cfg.pipeline.glossary_scope, "chapter")
 
     def test_load_never_overwrites_existing_config(self):
         with tempfile.TemporaryDirectory() as d:
@@ -66,27 +57,14 @@ class TestConfigFileCreation(unittest.TestCase):
             )
 
     def test_partial_config_uses_yaml_pipeline_defaults(self):
-        """缺失的流水线字段必须与自动生成的 YAML 默认值一致。"""
-        cfg = Config.from_dict({"pipeline": {"review": False}})
+        """Missing pipeline fields must match defaults."""
+        cfg = Config.from_dict({"pipeline": {"book_understanding": False}})
 
-        self.assertFalse(cfg.pipeline.review)
-        self.assertTrue(cfg.pipeline.polish)
-        self.assertEqual(cfg.pipeline.backtranslate_sample, 0.0)
-        self.assertTrue(cfg.pipeline.annotation_alignment)
-        self.assertEqual(cfg.pipeline.review_concurrency, 4)
-        self.assertEqual(cfg.pipeline.review_output_retries, 2)
-        self.assertTrue(cfg.pipeline.review_agent_loop)
-        self.assertEqual(cfg.pipeline.review_agent_tier, "strong")
-        self.assertEqual(cfg.pipeline.review_agent_max_evidence_rounds, 2)
-        self.assertTrue(cfg.pipeline.review_conflict_arbitration)
-        self.assertTrue(cfg.pipeline.review_fix_loop)
-        self.assertEqual(cfg.pipeline.review_fix_max_rounds, 2)
-        self.assertEqual(cfg.pipeline.review_clean_confirmations, 2)
-
-    def test_about_page_can_be_disabled(self):
-        cfg = Config.from_dict({"output": {"about_page": False}})
-
-        self.assertFalse(cfg.output.about_page)
+        self.assertFalse(cfg.pipeline.book_understanding)
+        self.assertEqual(cfg.pipeline.align_retry_limit, 2)
+        self.assertEqual(cfg.pipeline.rolling_context_segments, 6)
+        self.assertEqual(cfg.pipeline.prescan_concurrency, 4)
+        self.assertEqual(cfg.pipeline.glossary_scope, "chapter")
 
     def test_compatible_reasoning_style_is_loaded(self):
         cfg = Config.from_dict(

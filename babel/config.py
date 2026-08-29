@@ -49,24 +49,9 @@ segment:
 
 # ── Pipeline Switches ────────────────────────────────────────────────────
 pipeline:
-  review: false # Review performed automatically after full book translation
-  align_retry_limit: 2
-  polish: true # Use strong model to re-translate the entire book for polish
-  backtranslate_sample: 0 # Backtranslation sampling ratio (0 = off)
   rolling_context_segments: 6 # Number of preceding translated segments to inject
   book_understanding: true # Pre-scan source to inject book summary and chapter synopses
   prescan_concurrency: 4 # Concurrency for chapter summary generation
-  annotation_alignment: true # Align EPUB annotation links; otherwise just marks at segment end
-  annotation_alignment_concurrency: 4 # Concurrency for annotating segments with >1 annotation
-  review_concurrency: 4 # Concurrency for final review chunks
-  review_output_retries: 2 # Retries for malformed review outputs
-  review_agent_loop: true # Use strong agent for evidence-based review
-  review_agent_tier: strong # Model tier for evidence gathering and conflict arbitration
-  review_agent_max_evidence_rounds: 2 # Max rounds of evidence gathering
-  review_conflict_arbitration: true # Arbitrate conflicting suggestions after review
-  review_fix_loop: true # Temporary fix and blind-review in memory
-  review_fix_max_rounds: 2 # Max rounds for temporary replacement
-  review_clean_confirmations: 2 # Number of consecutive clean checks to pass
   glossary_scope: chapter # chapter=only chapter-specific terms; full=entire glossary
 
 # ── Honorific Strategy ───────────────────────────────────────────────────
@@ -88,7 +73,6 @@ output:
   bilingual: false # Output side-by-side bilingual version (.vi-bi.epub)
   bilingual_order: target_first # target_first=translated first; source_first=original first
   bilingual_preserve_source_style: false # true=keep original style; false=gray out
-  about_page: true # Append "About this translation" page at the end
 """
 
 
@@ -120,32 +104,10 @@ class SegmentConfig(BaseModel):
 
 
 class PipelineConfig(BaseModel):
-    review: bool = False
     align_retry_limit: int = 2
-    polish: bool = True
-    backtranslate_sample: float = 0.0
     rolling_context_segments: int = 6
     book_understanding: bool = True
     prescan_concurrency: int = 4
-    annotation_alignment: bool = True
-    annotation_alignment_concurrency: int = 4
-    review_concurrency: int = 4
-    review_output_retries: int = Field(
-        default=2,
-        ge=0,
-        le=5,
-    )
-    review_agent_loop: bool = True
-    review_agent_tier: Literal["strong", "cheap", "fast"] = "strong"
-    review_agent_max_evidence_rounds: int = Field(
-        default=2,
-        ge=0,
-        le=2,
-    )
-    review_conflict_arbitration: bool = True
-    review_fix_loop: bool = True
-    review_fix_max_rounds: int = Field(default=2, ge=0, le=4)
-    review_clean_confirmations: int = Field(default=2, ge=1, le=2)
     glossary_scope: str = "chapter"
 
 
@@ -154,7 +116,6 @@ class OutputConfig(BaseModel):
     bilingual: bool = False
     bilingual_order: str = "target_first"
     bilingual_preserve_source_style: bool = False
-    about_page: bool = True
 
 
 class Config(BaseModel):
