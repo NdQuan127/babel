@@ -67,7 +67,6 @@ Translate each paragraph above. Output JSON: {"translations": [...]}, array leng
 """)
 
 
-
 TITLE_TRANSLATOR_SYSTEM = Template("""\
 You are a title translator for $src_label novels. Translate chapter titles and table of contents entries into $tgt_label:
 1. Input is a numbered list of chapter/TOC titles.

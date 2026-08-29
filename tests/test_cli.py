@@ -7,7 +7,6 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import typer
 from rich.progress import Progress
 from typer.testing import CliRunner
 
@@ -478,7 +477,9 @@ class TestCliConfig(unittest.TestCase):
                     result = CliRunner().invoke(app, args)
 
                 self.assertEqual(result.exit_code, 1, result.output)
-                self.assertIn("Error: Input file content does not match existing state", result.output)
+                self.assertIn(
+                    "Error: Input file content does not match existing state", result.output
+                )
                 self.assertNotIn("Traceback", result.output)
 
 

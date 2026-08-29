@@ -91,9 +91,9 @@ state/<book_slug>/
 ```python
 class BookEvidenceIndex:
     def __init__(self, chapters, glossary):
-        self.term_index = {}      # source_term -> list of (chapter, segment_index)
-        self.pronoun_index = {}   # character_name -> list of used pronouns
-        self.segment_map = {}     # (chapter, segment_index) -> (source, target)
+        self.term_index = {}  # source_term -> list of (chapter, segment_index)
+        self.pronoun_index = {}  # character_name -> list of used pronouns
+        self.segment_map = {}  # (chapter, segment_index) -> (source, target)
         self._build_index(chapters, glossary)
 
     def search_term(self, term: str) -> list[dict]:
@@ -139,14 +139,18 @@ class ReviewConflictArbiter:
         resolved_patches = []
         for group in conflict_groups:
             # Thu thập mẫu xuất hiện đầu tiên, ở giữa và cuối truyện
-            occurrences = evidence_index.get_samples(group.term, positions=["first", "middle", "last"])
+            occurrences = evidence_index.get_samples(
+                group.term, positions=["first", "middle", "last"]
+            )
             decision = self.llm_arbitrate(group, occurrences)
             if decision.status == "suggested":
-                resolved_patches.append({
-                    "term": group.term,
-                    "standard_translation": decision.recommended_value,
-                    "reason": decision.reason
-                })
+                resolved_patches.append(
+                    {
+                        "term": group.term,
+                        "standard_translation": decision.recommended_value,
+                        "reason": decision.reason,
+                    }
+                )
         return resolved_patches
 ```
 

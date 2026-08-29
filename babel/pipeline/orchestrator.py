@@ -98,7 +98,9 @@ class Orchestrator:
         if only_chapter is not None and only_chapter not in chapter_indices:
             available = sorted(index for index in chapter_indices if isinstance(index, int))
             valid_range = f"0–{available[-1]}" if available else "no translatable chapters"
-            raise ValueError(f"Chapter index {only_chapter} does not exist; valid range: {valid_range}")
+            raise ValueError(
+                f"Chapter index {only_chapter} does not exist; valid range: {valid_range}"
+            )
         book_synopsis = self._preparation.ensure_understanding(
             store,
             progress=progress,

@@ -88,7 +88,9 @@ class PreparationService:
             split_segments=self._runtime.config.segment.max_chars_per_segment,
         )
         if self._runtime.source_sha256(input_path) != source_hash:
-            raise ValueError("Source file changed during parsing; please ensure file is stable and retry.")
+            raise ValueError(
+                "Source file changed during parsing; please ensure file is stable and retry."
+            )
         run_dir = os.path.join(self._runtime.config.state_dir, slugify(doc.title))
         store = RunStore(run_dir)
         self._runtime.bind_llm_events(store)

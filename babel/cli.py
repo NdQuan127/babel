@@ -201,7 +201,9 @@ def _validate_output_format(fmt: str) -> str:
     normalized = fmt.strip().lower()
     allowed = {"epub", "txt", "html", "markdown"}
     if normalized not in allowed:
-        console.print(f"[red]Unsupported output format: {fmt} (allowed: epub / txt / html / markdown)[/]")
+        console.print(
+            f"[red]Unsupported output format: {fmt} (allowed: epub / txt / html / markdown)[/]"
+        )
         raise typer.Exit(2)
     return normalized
 
@@ -315,7 +317,9 @@ def _translate_impl_or_raise(
             except ValueError as error:
                 console.print(f"[red]{error}[/]")
                 raise typer.Exit(2) from error
-            console.print(f"[green]Translated chapter {chapter}[/], state directory: {store.run_dir}")
+            console.print(
+                f"[green]Translated chapter {chapter}[/], state directory: {store.run_dir}"
+            )
             _print_usage({"usage": store.load_usage() or {}})
             return
 
@@ -475,7 +479,9 @@ def status(
     config = _load_config()
     store = _runstore_for_cli(config, input)
     if not store.exists():
-        console.print("[yellow]No translation progress found. Run `prepare` or `translate` first.[/]")
+        console.print(
+            "[yellow]No translation progress found. Run `prepare` or `translate` first.[/]"
+        )
         raise typer.Exit(1)
     m = store.load_manifest()
     console.print(f"《{m['title']}》（{m['fmt']}）  {m['source_lang']}→{m['target_lang']}")
@@ -504,7 +510,9 @@ def glossary_list(
     config = _load_config()
     store = _runstore_for_cli(config, input)
     if not store.exists():
-        console.print("[yellow]No translation progress found. Run `prepare` or `translate` first.[/]")
+        console.print(
+            "[yellow]No translation progress found. Run `prepare` or `translate` first.[/]"
+        )
         raise typer.Exit(1)
     g = GlossaryStore(store.glossary_path)
     try:
@@ -531,7 +539,9 @@ def glossary_conflicts(
     config = _load_config()
     store = _runstore_for_cli(config, input)
     if not store.exists():
-        console.print("[yellow]No translation progress found. Run `translate` or `prepare` first.[/]")
+        console.print(
+            "[yellow]No translation progress found. Run `translate` or `prepare` first.[/]"
+        )
         raise typer.Exit(1)
     glossary = GlossaryStore(store.glossary_path)
     try:
@@ -541,8 +551,8 @@ def glossary_conflicts(
             return
         for conflict in conflicts:
             console.print(
-                f"  {conflict['source']}: existing \"{conflict['existing_target']}\" vs "
-                f"proposed \"{conflict['proposed_target']}\" "
+                f'  {conflict["source"]}: existing "{conflict["existing_target"]}" vs '
+                f'proposed "{conflict["proposed_target"]}" '
                 f"(Chapter {conflict['chapter']})"
             )
     finally:
@@ -562,7 +572,9 @@ def glossary_resolve(
     config = _load_config()
     store = _runstore_for_cli(config, input)
     if not store.exists():
-        console.print("[yellow]No translation progress found. Run `translate` or `prepare` first.[/]")
+        console.print(
+            "[yellow]No translation progress found. Run `translate` or `prepare` first.[/]"
+        )
         raise typer.Exit(1)
     glossary = GlossaryStore(store.glossary_path)
     try:

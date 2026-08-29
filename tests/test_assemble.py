@@ -12,13 +12,6 @@ from unittest.mock import patch
 from bs4 import BeautifulSoup
 from bs4.element import Tag
 
-from tests.fake_llm import routing_handler
-from tests.sample_data import (
-    write_inline_sample_epub,
-    write_nested_toc_epub,
-    write_sample_epub,
-    write_sample_txt,
-)
 from babel.assemble.writer import (
     _inject_bilingual_style,
     _render_chapter_html,
@@ -34,6 +27,13 @@ from babel.ingest.segmenter import load_document
 from babel.llm.providers.fake import FakeClient
 from babel.pipeline.orchestrator import Orchestrator
 from babel.pipeline.runstore import RunStore
+from tests.fake_llm import routing_handler
+from tests.sample_data import (
+    write_inline_sample_epub,
+    write_nested_toc_epub,
+    write_sample_epub,
+    write_sample_txt,
+)
 
 
 def _write_vertical_epub(path: str) -> None:
@@ -115,7 +115,7 @@ def _config(state_dir: str):
                 "provider": "fake",
                 "tiers": {"strong": {"model": "p"}, "cheap": {"model": "f"}},
             },
-                        "paths": {"state_dir": state_dir},
+            "paths": {"state_dir": state_dir},
         }
     )
 
@@ -825,7 +825,11 @@ data-tn-annotation-id="ann-0" href="chapter.xhtml#part">Chapter
             inline_segments = [s for s in persisted.segments if "epub_inline" in s.meta]
             self.assertEqual(inline_segments, [])
 
-            output = assemble(store, epub, out_format="epub", )
+            output = assemble(
+                store,
+                epub,
+                out_format="epub",
+            )
             with zipfile.ZipFile(output) as archive:
                 rendered = BeautifulSoup(
                     archive.read("OEBPS/ch1.xhtml"),
@@ -858,7 +862,6 @@ data-tn-annotation-id="ann-0" href="chapter.xhtml#part">Chapter
                     store,
                     epub,
                     out_format="epub",
-                    
                 )
 
     def test_epub_render_restores_inline_images_and_breaks(self):
@@ -1059,7 +1062,6 @@ Isaac Asimov<br/><br/>Tales of the Black Widowers<br/>
                 out_path=output_path,
                 out_format="epub",
                 bilingual=True,
-                
             )
 
             with zipfile.ZipFile(output_path) as archive:
@@ -1109,7 +1111,6 @@ Isaac Asimov<br/><br/>Tales of the Black Widowers<br/>
             self.assertTrue(zipfile.is_zipfile(out))
             with zipfile.ZipFile(out) as z:
                 html = z.read("OEBPS/ch1.xhtml").decode("utf-8")
-                opf = BeautifulSoup(z.read("OEBPS/content.opf"), "xml")
             self.assertIn("Dịch 0", html)  # 译文已替换
             self.assertNotIn("data-tn-id", html)  # 占位标记已清除
             self.assertNotIn("綾小路は教室", html)  # 原文已被替换
@@ -1199,7 +1200,6 @@ class TestTitleTranslation(unittest.TestCase):
                 source,
                 out_path=output,
                 out_format="epub",
-                
             )
 
             with zipfile.ZipFile(output) as archive:
@@ -1266,7 +1266,6 @@ class TestTitleTranslation(unittest.TestCase):
                     source,
                     out_path=output,
                     out_format="epub",
-                    
                 )
 
                 with zipfile.ZipFile(output) as archive:
@@ -1358,7 +1357,6 @@ class TestTitleTranslation(unittest.TestCase):
 
 
 class TestNaming(unittest.TestCase):
-
     def test_vietnamese_default_out_naming_and_epub_lang(self):
         from babel.assemble.writer_common import _default_out, _epub_lang
 

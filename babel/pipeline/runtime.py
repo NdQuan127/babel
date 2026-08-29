@@ -14,11 +14,7 @@ Responsibilities:
 
 from __future__ import annotations
 
-import warnings
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from functools import wraps
-from inspect import signature
+from collections.abc import Callable
 from typing import Any
 
 from ..agents.analyzer import Analyzer
@@ -61,9 +57,7 @@ class PipelineRuntime:
         """Determine if punctuation normalization should be enabled for current target."""
         target = (self.config.target_lang or "").lower().replace("_", "-")
         return self.config.punctuation_normalize and (
-            target in ("zh", "vi")
-            or target.startswith("zh-")
-            or target.startswith("vi-")
+            target in ("zh", "vi") or target.startswith("zh-") or target.startswith("vi-")
         )
 
     def flush_usage(self, store: RunStore, *, scope: str) -> dict[str, Any]:

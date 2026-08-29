@@ -52,15 +52,23 @@ def routing_handler(messages, tier, json_mode):
             ensure_ascii=False,
         )
 
-    if ("terminology and naming extractor" in system.lower() or "extractor" in system.lower()) or ("术语" in system and "抽取器" in system):
+    if ("terminology and naming extractor" in system.lower() or "extractor" in system.lower()) or (
+        "术语" in system and "抽取器" in system
+    ):
         return json.dumps(
-            {"terms": [{"source": "堀北", "target": "Horikita", "type": "person", "gender": "female"}]},
+            {
+                "terms": [
+                    {"source": "堀北", "target": "Horikita", "type": "person", "gender": "female"}
+                ]
+            },
             ensure_ascii=False,
         )
 
     if "back-translation inspector" in system.lower() or "回译译者" in system:
         n = _count_numbered(user)
-        return json.dumps({"backtranslations": [f"Ngược {i}" for i in range(n)]}, ensure_ascii=False)
+        return json.dumps(
+            {"backtranslations": [f"Ngược {i}" for i in range(n)]}, ensure_ascii=False
+        )
 
     if "translation fidelity inspector" in system.lower() or "保真度" in system:
         return json.dumps({"issues": []}, ensure_ascii=False)

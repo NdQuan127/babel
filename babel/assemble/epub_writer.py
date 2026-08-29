@@ -25,7 +25,6 @@ from .html_renderer import (
     _segment_render_maps,
 )
 from .html_resources import (
-    _IMAGE_EXTENSION_BY_TYPE,
     _package_html_resources,
     _template_resource_source,
 )
@@ -35,7 +34,6 @@ from .writer_common import (
     _export_book_title,
     _manifest_target_lang,
     _merged_paragraphs,
-    _sanitize_filename,
 )
 
 _HTML_EXTS = (".xhtml", ".html", ".htm")
@@ -353,7 +351,10 @@ def _render_epub_resources(
     declared_hrefs = {href for _index, href in resources}
     undeclared = sorted(set(grouped) - declared_hrefs)
     if undeclared:
-        raise ValueError("EPUB translation state references unregistered body resources: " + ", ".join(undeclared[:3]))
+        raise ValueError(
+            "EPUB translation state references unregistered body resources: "
+            + ", ".join(undeclared[:3])
+        )
 
     from ..ingest.epub_reader import _fragment_anchor_map, annotate_epub_resource
 
@@ -393,7 +394,9 @@ def _render_epub_resources(
         missing = sorted(required_anchors - available_anchors)
         if missing:
             preview = ", ".join(missing[:3])
-            raise ValueError(f"EPUB body mismatch with translation state: {href} missing backfill anchor {preview}")
+            raise ValueError(
+                f"EPUB body mismatch with translation state: {href} missing backfill anchor {preview}"
+            )
 
         fresh_by_anchor = {
             segment.anchor: segment for segment in annotated_segments if segment.anchor
@@ -415,7 +418,9 @@ def _render_epub_resources(
         ]
         if changed_anchors:
             preview = ", ".join(changed_anchors[:3])
-            raise ValueError(f"EPUB source mismatch with translation state: {href} content changed ({preview})")
+            raise ValueError(
+                f"EPUB source mismatch with translation state: {href} content changed ({preview})"
+            )
         fresh_meta_by_anchor = {anchor: segment.meta for anchor, segment in fresh_by_anchor.items()}
         prepared[href] = (segments, template, fresh_meta_by_anchor)
 

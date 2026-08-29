@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import concurrent.futures
-import json
 import os
 import tempfile
 import threading
@@ -12,8 +11,6 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
-from tests.fake_llm import routing_handler
-from tests.sample_data import write_sample_txt
 from babel.agents.base import Agent
 from babel.config import Config, LLMConfig, TierConfig
 from babel.ingest.models import Chapter, Document, Segment
@@ -660,8 +657,6 @@ class TestUsageIncrementalPersistence(unittest.TestCase):
             self.assertEqual(cumulative["by_stage"]["Reviewer"]["total_tokens"], 50)
             self.assertEqual(store.load_usage(), cumulative)
             self.assertTrue(os.path.isfile(store.usage_path))
-
-
 
 
 class TestRunStoreLock(unittest.TestCase):

@@ -8,8 +8,6 @@ import tempfile
 import unittest
 import zipfile
 
-from tests.fake_llm import routing_handler
-from tests.sample_data import write_sample_txt
 from babel.agents.langprofile import honorific_rule
 from babel.config import Config
 from babel.llm.providers.fake import FakeClient
@@ -22,6 +20,8 @@ from babel.postprocess.punct import (
     normalize_zh,
     normalize_zh_segments,
 )
+from tests.fake_llm import routing_handler
+from tests.sample_data import write_sample_txt
 
 
 class TestModelLanguageDetection(unittest.TestCase):
@@ -80,7 +80,9 @@ class TestModelLanguageDetection(unittest.TestCase):
             )
             client = FakeClient(handler=routing_handler)
 
-            with self.assertRaisesRegex(ValueError, r"Source and target languages are identical \(ja\)"):
+            with self.assertRaisesRegex(
+                ValueError, r"Source and target languages are identical \(ja\)"
+            ):
                 Orchestrator(cfg, client=client).prepare(txt)
 
             self.assertEqual(client.calls, [])
@@ -96,7 +98,9 @@ class TestModelLanguageDetection(unittest.TestCase):
                     return json.dumps({"language": "chinese"}, ensure_ascii=False)
                 raise AssertionError("相同语言不应继续进入分析或翻译")
 
-            with self.assertRaisesRegex(ValueError, r"Source and target languages are identical \(zh\)"):
+            with self.assertRaisesRegex(
+                ValueError, r"Source and target languages are identical \(zh\)"
+            ):
                 Orchestrator(cfg, client=FakeClient(handler=handler)).prepare(txt)
 
 
@@ -152,7 +156,9 @@ class TestPunct(unittest.TestCase):
     def test_vietnamese_cjk_fullwidth_punctuation_conversion(self):
         self.assertEqual(normalize_vi("Trời mưa，tôi ở nhà。"), "Trời mưa, tôi ở nhà.")
         self.assertEqual(normalize_vi("Thật sao！？Anh đi đâu vậy？"), "Thật sao!? Anh đi đâu vậy?")
-        self.assertEqual(normalize_vi("Danh sách：táo、lê、cam；hết。"), "Danh sách: táo, lê, cam; hết.")
+        self.assertEqual(
+            normalize_vi("Danh sách：táo、lê、cam；hết。"), "Danh sách: táo, lê, cam; hết."
+        )
 
     def test_vietnamese_spacing_rules_and_preservation(self):
         self.assertEqual(
@@ -240,7 +246,6 @@ class TestPunct(unittest.TestCase):
             orchestrator = Orchestrator(cfg, client=FakeClient())
 
         self.assertTrue(orchestrator._runtime.punctuation_enabled())
-
 
 
 class TestLanguageProfile(unittest.TestCase):

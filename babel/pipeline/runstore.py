@@ -351,7 +351,9 @@ class RunStore:
                 if not isinstance(chapter_index, int) or isinstance(chapter_index, bool):
                     raise ValueError("Invalid chapter index in translation state")
                 if chapter_index in chapters:
-                    raise ValueError(f"Translation state contains duplicate chapter index: {chapter_index}")
+                    raise ValueError(
+                        f"Translation state contains duplicate chapter index: {chapter_index}"
+                    )
                 chapter = self.load_chapter(chapter_index)
                 if chapter.index != chapter_index:
                     raise ValueError(f"Chapter file index mismatch: {chapter_index}")
@@ -469,7 +471,9 @@ class RunStore:
         if not isinstance(run_id, str) or not re.fullmatch(
             r"[A-Za-z0-9][A-Za-z0-9._+-]{0,127}", run_id
         ):
-            raise ValueError("run_id can only contain alphanumeric characters, dots, underscores, pluses, and hyphens")
+            raise ValueError(
+                "run_id can only contain alphanumeric characters, dots, underscores, pluses, and hyphens"
+            )
         path = os.path.join(self.run_metrics_dir, f"{run_id}.json")
         self._write_json(path, record)
         return path

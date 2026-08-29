@@ -10,13 +10,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from tests.fake_llm import routing_handler
-from tests.sample_data import write_sample_epub, write_sample_txt
 from babel.config import Config
 from babel.glossary.store import GlossaryStore
 from babel.ingest.models import Chapter, Segment
 from babel.llm.providers.fake import FakeClient
-from babel.llm.usage import UsageSample
 from babel.pipeline.annotations import AnnotationService
 from babel.pipeline.context import RollingContext
 from babel.pipeline.orchestrator import Orchestrator
@@ -28,6 +25,8 @@ from babel.pipeline.runstore import (
     source_sha256,
 )
 from babel.pipeline.translation import TranslationService, _BatchResult
+from tests.fake_llm import routing_handler
+from tests.sample_data import write_sample_epub, write_sample_txt
 
 
 def _is_translator(system: str) -> bool:
@@ -37,7 +36,11 @@ def _is_translator(system: str) -> bool:
 
 def _is_extractor(system: str) -> bool:
     s = (system or "").lower()
-    return "terminology and naming extractor" in s or "extractor" in s or ("术语" in system and "抽取器" in system)
+    return (
+        "terminology and naming extractor" in s
+        or "extractor" in s
+        or ("术语" in system and "抽取器" in system)
+    )
 
 
 def _is_calibrator(system: str) -> bool:
@@ -793,11 +796,7 @@ class TestGlossaryScope(unittest.TestCase):
                 return json.dumps(
                     {"translations": ["Xiaofan" for _ in range(n)]}, ensure_ascii=False
                 )
-            if (
-                _is_extractor(system)
-                and "Kaho-chan" in user
-                and "Xiaofan" in user
-            ):
+            if _is_extractor(system) and "Kaho-chan" in user and "Xiaofan" in user:
                 return json.dumps(
                     {
                         "terms": [
@@ -870,12 +869,11 @@ class TestGlossaryScope(unittest.TestCase):
             )
 
             glossary_calls = [
-                call
-                for call in client.calls
-                if _is_extractor(call["messages"][0]["content"])
+                call for call in client.calls if _is_extractor(call["messages"][0]["content"])
             ]
             # All translated batches skipped; no redundant extraction calls made.
             self.assertEqual(len(glossary_calls), 0)
+
 
 class TestTierRouting(unittest.TestCase):
     def test_task_tiers(self):

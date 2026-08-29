@@ -18,8 +18,12 @@ def _count_segments(user_content: str) -> int:
 
 
 def _annotation_payload(user_content: str):
-    marker = "[Paragraph Annotation Context] (JSON; for comprehension of applies_to segments only)\n"
-    payload = user_content.split(marker, 1)[1].split("\n\n[Previous Translated Context (Recent)]", 1)[0]
+    marker = (
+        "[Paragraph Annotation Context] (JSON; for comprehension of applies_to segments only)\n"
+    )
+    payload = user_content.split(marker, 1)[1].split(
+        "\n\n[Previous Translated Context (Recent)]", 1
+    )[0]
     return json.loads(payload)
 
 

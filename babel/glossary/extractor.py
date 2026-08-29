@@ -107,7 +107,9 @@ class GlossaryExtractor(Agent):
                     target=target,
                     reading=_text(d.get("reading")),
                     type=_text(d.get("type"), TYPE_TERM),
-                    gender="" if gender.lower() in ("unknown", "none", "未知", "không rõ", "chưa rõ") else gender,
+                    gender=""
+                    if gender.lower() in ("unknown", "none", "未知", "không rõ", "chưa rõ")
+                    else gender,
                     aliases=[alias for a in aliases if (alias := _text(a))],
                     note=_text(d.get("note")),
                 )

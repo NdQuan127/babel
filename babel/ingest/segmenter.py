@@ -118,9 +118,7 @@ def load_document(
     elif ext in (".html", ".htm", ".xhtml"):
         doc = read_html(path, source_lang, target_lang)
     else:
-        raise ValueError(
-            f"Unsupported format: {ext} (supported: .epub, .txt, .md, .html, .xhtml)"
-        )
+        raise ValueError(f"Unsupported format: {ext} (supported: .epub, .txt, .md, .html, .xhtml)")
 
     if split_segments and split_segments > 0:
         split_long_segments(doc.chapters, split_segments)

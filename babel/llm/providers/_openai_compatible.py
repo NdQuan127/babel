@@ -160,9 +160,7 @@ class OpenAICompatibleBaseClient(LLMClient, Generic[OptionsT]):
                 try:
                     from openai import OpenAI
                 except ImportError as error:  # pragma: no cover
-                    raise RuntimeError(
-                        "openai SDK is required: pip install openai"
-                    ) from error
+                    raise RuntimeError("openai SDK is required: pip install openai") from error
                 self.validate_credentials()
                 api_key = os.environ.get(self.api_key_env) if self.api_key_env else None
                 self._client = OpenAI(
@@ -181,7 +179,9 @@ class OpenAICompatibleBaseClient(LLMClient, Generic[OptionsT]):
             return
         api_key = os.environ.get(self.api_key_env, "").strip()
         if (self.requires_api_key or self.api_key_env) and not api_key:
-            raise RuntimeError(f"Environment variable {self.api_key_env} ({self.provider_name} API key) is not set")
+            raise RuntimeError(
+                f"Environment variable {self.api_key_env} ({self.provider_name} API key) is not set"
+            )
 
     def _normalize_usage(self, usage: Any) -> UsageSample | None:
         """Normalize usage from OpenAI-compatible response."""
@@ -246,7 +246,9 @@ class OpenAICompatibleBaseClient(LLMClient, Generic[OptionsT]):
             content = raw_content if isinstance(raw_content, str) else ""
             if not content.strip():
                 if str(getattr(choice, "finish_reason", "")).lower() == "length":
-                    raise RuntimeError("OpenAI-compatible response was truncated due to token limit")
+                    raise RuntimeError(
+                        "OpenAI-compatible response was truncated due to token limit"
+                    )
                 fallback = self._json_response_fallback(tier_config, message) if json_mode else None
                 if fallback is None or not fallback.strip():
                     raise EmptyResponseError(f"{self.provider_name} response content is empty")

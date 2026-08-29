@@ -6,12 +6,7 @@ import re
 
 # ── Chinese (CJK) Punctuation Rules ─────────────────────────────────────────
 
-_CJK = (
-    "一-鿿"
-    "぀-ヿ"
-    "＀-￯"
-    "“”‘’（）《》【】、，。！？：；…—"
-)
+_CJK = "一-鿿぀-ヿ＀-￯“”‘’（）《》【】、，。！？：；…—"
 _CJK_RE = f"[{_CJK}]"
 
 _HALF_TO_FULL = {",": "，", ".": "。", "!": "！", "?": "？", ":": "：", ";": "；"}
@@ -147,27 +142,29 @@ def normalize_zh_segments(
 
 # ── Vietnamese Punctuation Rules ────────────────────────────────────────────
 
-_CJK_PUNCT_TO_VI = str.maketrans({
-    "，": ",",
-    "。": ".",
-    "！": "!",
-    "？": "?",
-    "：": ":",
-    "；": ";",
-    "、": ",",
-    "（": "(",
-    "）": ")",
-    "【": "[",
-    "】": "]",
-    "《": "“",
-    "》": "”",
-    "「": "“",
-    "」": "”",
-    "『": "‘",
-    "』": "’",
-    "«": "“",
-    "»": "”",
-})
+_CJK_PUNCT_TO_VI = str.maketrans(
+    {
+        "，": ",",
+        "。": ".",
+        "！": "!",
+        "？": "?",
+        "：": ":",
+        "；": ";",
+        "、": ",",
+        "（": "(",
+        "）": ")",
+        "【": "[",
+        "】": "]",
+        "《": "“",
+        "》": "”",
+        "「": "“",
+        "」": "”",
+        "『": "‘",
+        "』": "’",
+        "«": "“",
+        "»": "”",
+    }
+)
 
 _VI_ALPHA = r"a-zA-Z\u00C0-\u1EF9"
 _VI_ALNUM = r"a-zA-Z0-9\u00C0-\u1EF9"
@@ -278,21 +275,26 @@ def _fix_vietnamese_spacing(text: str) -> str:
         after_word = m.group(2)
         if before_word.isdigit() and after_word.isdigit():
             return full
-        if len(before_word) <= 2 and before_word.isupper() and len(after_word) <= 3 and after_word.isupper():
+        if (
+            len(before_word) <= 2
+            and before_word.isupper()
+            and len(after_word) <= 3
+            and after_word.isupper()
+        ):
             return full
         return f"{before_word}. {after_word}"
 
     text = re.sub(rf"([{_VI_ALNUM}]+)\.([{_VI_ALNUM}]+)", period_repl, text)
 
     # Add space after period if followed by quote or bracket
-    text = re.sub(rf"(\.)([“‘\(\[\{{])", r"\1 \2", text)
+    text = re.sub(r"(\.)([“‘\(\[\{])", r"\1 \2", text)
 
     # Collapse multiple horizontal spaces to single space and trim lines
     lines = text.split("\n")
     cleaned_lines = []
     for line in lines:
-        l = re.sub(r"[^\S\r\n]+", " ", line).strip()
-        cleaned_lines.append(l)
+        cleaned = re.sub(r"[^\S\r\n]+", " ", line).strip()
+        cleaned_lines.append(cleaned)
     return "\n".join(cleaned_lines)
 
 
@@ -351,6 +353,7 @@ def normalize_vi_segments(
 
 
 # ── Target Language Dispatcher ──────────────────────────────────────────────
+
 
 def normalize_text(text: str, target_lang: str) -> str:
     """Normalize punctuation in a single text string according to target language."""

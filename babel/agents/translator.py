@@ -35,8 +35,12 @@ class Translator(Agent):
         if annotation_contexts is None:
             return [[] for _ in sources]
         if not isinstance(annotation_contexts, list) or len(annotation_contexts) != len(sources):
-            actual = len(annotation_contexts) if isinstance(annotation_contexts, list) else "non-list"
-            raise ValueError(f"Annotation contexts count mismatch: expected {len(sources)}, got {actual}")
+            actual = (
+                len(annotation_contexts) if isinstance(annotation_contexts, list) else "non-list"
+            )
+            raise ValueError(
+                f"Annotation contexts count mismatch: expected {len(sources)}, got {actual}"
+            )
 
         normalized: list[list[dict[str, str]]] = []
         for segment_index, items in enumerate(annotation_contexts):
@@ -45,7 +49,9 @@ class Translator(Agent):
             segment_items: list[dict[str, str]] = []
             for item_index, item in enumerate(items):
                 if not isinstance(item, dict):
-                    raise ValueError(f"Annotation context item {item_index} for segment {segment_index} must be an object")
+                    raise ValueError(
+                        f"Annotation context item {item_index} for segment {segment_index} must be an object"
+                    )
                 target_key = item.get("target_key")
                 source = item.get("source")
                 if not isinstance(target_key, str) or not target_key.strip():

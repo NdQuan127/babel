@@ -35,7 +35,9 @@ class GeminiTierOptions(BaseModel):
     def validate_thinking_options(self) -> GeminiTierOptions:
         """Validate that thinking_level and thinking_budget are mutually exclusive."""
         if self.thinking_level is not None and self.thinking_budget is not None:
-            raise ValueError("thinking_level and thinking_budget are mutually exclusive and cannot be set together")
+            raise ValueError(
+                "thinking_level and thinking_budget are mutually exclusive and cannot be set together"
+            )
         return self
 
 
@@ -154,7 +156,9 @@ class GeminiClient(LLMClient):
         """Validate Gemini API key configuration."""
         api_key, target_env = get_api_key_from_env(self.cfg.api_key_env)
         if not api_key:
-            raise RuntimeError(f"Environment variable {target_env} (or {FALLBACK_API_KEY_ENV}) is not set")
+            raise RuntimeError(
+                f"Environment variable {target_env} (or {FALLBACK_API_KEY_ENV}) is not set"
+            )
 
     def _ensure_client(self) -> Any:
         """Lazily create and validate google.genai.Client instance."""
@@ -256,7 +260,9 @@ class GeminiClient(LLMClient):
             candidate = candidates[0]
             finish_reason = str(getattr(candidate, "finish_reason", ""))
             if "SAFETY" in finish_reason.upper() or "BLOCK" in finish_reason.upper():
-                raise RuntimeError(f"Gemini API response was blocked by safety filters (finish_reason={finish_reason})")
+                raise RuntimeError(
+                    f"Gemini API response was blocked by safety filters (finish_reason={finish_reason})"
+                )
 
             text = getattr(response, "text", None)
             if not isinstance(text, str):

@@ -51,11 +51,15 @@ def assemble(
     m = store.load_manifest()
     tgt = m.get("target_lang") or "vi"
     if out_format == "txt":
-        out_path = out_path or _default_out(source_path, "txt", "", target_lang=tgt, bilingual=bilingual)
+        out_path = out_path or _default_out(
+            source_path, "txt", "", target_lang=tgt, bilingual=bilingual
+        )
         _ensure_parent_dir(out_path)
         return _assemble_text(store, out_path, bilingual=bilingual, order=order)
     if out_format == "html":
-        out_path = out_path or _default_out(source_path, "html", "", target_lang=tgt, bilingual=bilingual)
+        out_path = out_path or _default_out(
+            source_path, "html", "", target_lang=tgt, bilingual=bilingual
+        )
         _ensure_parent_dir(out_path)
         return _assemble_html(
             store,
@@ -72,7 +76,9 @@ def assemble(
         _ensure_parent_dir(out_path)
         return _assemble_markdown(store, out_path, bilingual=bilingual, order=order)
 
-    out_path = out_path or _default_out(source_path, "epub", "", target_lang=tgt, bilingual=bilingual)
+    out_path = out_path or _default_out(
+        source_path, "epub", "", target_lang=tgt, bilingual=bilingual
+    )
     _ensure_parent_dir(out_path)
     if m["fmt"] == "epub":
         return _assemble_epub(

@@ -12,8 +12,6 @@ from bs4 import BeautifulSoup
 from bs4.element import Tag
 from typer.testing import CliRunner
 
-from tests.fake_llm import routing_handler
-from tests.sample_data import write_sample_epub, write_sample_txt
 from babel.assemble.writer import (
     _default_out,
     _render_chapter_html,
@@ -25,6 +23,8 @@ from babel.ingest.epub_reader import annotate_epub_resource
 from babel.ingest.models import KIND_HEADING, KIND_TEXT, Chapter, Segment
 from babel.llm.providers.fake import FakeClient
 from babel.pipeline.orchestrator import Orchestrator
+from tests.fake_llm import routing_handler
+from tests.sample_data import write_sample_epub, write_sample_txt
 
 
 def _required_tag(value: object) -> Tag:

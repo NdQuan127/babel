@@ -30,7 +30,9 @@ def test_gemini_tier_options_thinking_mutual_exclusion():
     opt2 = GeminiTierOptions(thinking_budget=1024)
     assert opt2.thinking_budget == 1024
 
-    with pytest.raises(ValidationError, match="thinking_level and thinking_budget are mutually exclusive"):
+    with pytest.raises(
+        ValidationError, match="thinking_level and thinking_budget are mutually exclusive"
+    ):
         GeminiTierOptions(thinking_level="high", thinking_budget=1024)
 
 

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import os
 import tempfile
 import unittest
@@ -11,13 +10,6 @@ import zipfile
 from bs4 import BeautifulSoup
 from bs4.element import Tag
 
-from tests.sample_data import (
-    write_cross_resource_toc_epub,
-    write_grouped_nav_epub,
-    write_nested_toc_epub,
-    write_sample_epub,
-    write_sample_txt,
-)
 from babel.assemble.writer import _render_chapter_html
 from babel.glossary.store import source_matches_text
 from babel.ingest.epub_reader import (
@@ -35,6 +27,13 @@ from babel.ingest.segmenter import (
     chapter_batches,
     load_document,
     split_long_segments,
+)
+from tests.sample_data import (
+    write_cross_resource_toc_epub,
+    write_grouped_nav_epub,
+    write_nested_toc_epub,
+    write_sample_epub,
+    write_sample_txt,
 )
 
 
@@ -96,9 +95,6 @@ class TestTextIngest(unittest.TestCase):
         total = sum(len(b) for b in batches)
         self.assertEqual(total, len(doc.chapters[0].text_segments))
         self.assertGreater(len(batches), 1)  # 60 字符预算应切出多批
-
-
-
 
 
 class TestSplitLongSegments(unittest.TestCase):

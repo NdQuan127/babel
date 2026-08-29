@@ -247,9 +247,7 @@ class TranslationService:
                 if term_snapshot_stale:
                     term_snapshot = self.chapter_term_snapshot(glossary, text_segs)
                     term_snapshot_stale = False
-                ctx_text = context.render(
-                    self._runtime.config.pipeline.rolling_context_segments
-                )
+                ctx_text = context.render(self._runtime.config.pipeline.rolling_context_segments)
                 res = self.process_batch(
                     b,
                     term_snapshot,
@@ -257,9 +255,7 @@ class TranslationService:
                     style,
                     book_synopsis,
                     chapter_digest,
-                    annotation_contexts=annotation_contexts[
-                        batch_start : batch_start + len(b)
-                    ],
+                    annotation_contexts=annotation_contexts[batch_start : batch_start + len(b)],
                 )
                 for s, t in zip(b, res.targets):
                     s.target = t
@@ -334,9 +330,7 @@ class TranslationService:
                     translation_history,
                     source_corpus,
                 )
-                self.update_translation_history(
-                    translation_history, ci, batch_start, b
-                )
+                self.update_translation_history(translation_history, ci, batch_start, b)
                 glossary_checkpoints.add(glossary_key)
                 term_snapshot_stale = True
             seg_base += len(b)

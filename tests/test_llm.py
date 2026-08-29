@@ -6,6 +6,7 @@ import os
 import unittest
 from unittest.mock import patch
 
+from babel.config import Config
 from babel.llm.json_parser import parse_json_loose, parse_json_result
 from babel.llm.providers.fake import FakeClient
 
@@ -471,8 +472,6 @@ class TestProviderFactory(unittest.TestCase):
 
 class TestMetaClient(unittest.TestCase):
     def _config(self, **kwargs) -> Config:
-        from babel.config import Config
-
         llm = {"provider": "meta", "api_key_env": "MODEL_API_KEY"}
         llm.update(kwargs)
         return Config.from_dict({"llm": llm})
@@ -508,6 +507,7 @@ class TestMetaClient(unittest.TestCase):
 
     def test_complete_with_mock_response(self):
         from unittest.mock import MagicMock
+
         from babel.llm.providers.meta import MetaClient
 
         cfg = self._config()

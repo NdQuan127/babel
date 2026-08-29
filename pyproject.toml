@@ -16,6 +16,7 @@ dependencies = [
     "typer>=0.12",
     "rich>=13.7",
     "google-genai>=2.13.0",
+    "json-repair>=0.30.0",
 ]
 
 [dependency-groups]

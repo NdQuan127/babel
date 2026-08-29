@@ -85,7 +85,7 @@ def punct_rule(tgt: str = "vi") -> str:
     if t == "vi" or t.startswith("vi-"):
         return (
             "Tuân thủ nghiêm ngặt quy tắc dấu câu và chính tả tiếng Việt chuẩn: "
-            "Sử dụng ngoặc kép cong “ và ” (không dùng ngoặc vuông CJK 「」『』 hay thẳng \" \"), "
+            'Sử dụng ngoặc kép cong “ và ” (không dùng ngoặc vuông CJK 「」『』 hay thẳng " "), '
             "ngoặc đơn cong ‘ và ’, gạch ngang thoại và phụ chú —, dấu ba chấm ...; "
             "Tuyệt đối không để khoảng trắng trước dấu câu (, . ! ? : ; ) ] } ” ’ %), "
             "và có đúng 1 khoảng trắng sau dấu câu (, . ! ? : ; ” ’ ) ]) khi tiếp nối từ. "
